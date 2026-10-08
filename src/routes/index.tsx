@@ -116,7 +116,7 @@ function Stat({ k, v }: { k: string; v: string }) {
 function Index() {
   const [today, setToday] = useState(todayUTC);
   const [date, setDate] = useState(today);
-  const [filter, setFilter] = useState<"all" | "live" | "vip">("all");
+  const [filter, setFilter] = useState<"all" | "live" | "vip" | "history">("all");
   useEffect(() => { const t = setInterval(() => setToday(todayUTC()), 60000); return () => clearInterval(t); }, []);
 
   const q = useQuery({
@@ -127,9 +127,12 @@ function Index() {
     retryDelay: (n) => Math.min(1000 * 2 ** n, 15000),
   });
 
-  const matches = q.data?.matches ?? [];
+  const all = q.data?.matches ?? [];
+  const history = all.filter((m) => m.state === "post");
+  const matches = all.filter((m) => m.state !== "post");
   const live = matches.filter((m) => m.state === "in");
-  const shown = matches.filter((m) => filter === "all" || (filter === "live" ? m.state === "in" : m.prediction.tier !== "standard"));
+  const hits = history.filter((m) => Number(m.home.score) === m.prediction.exactScore[0] && Number(m.away.score) === m.prediction.exactScore[1]).length;
+  const shown = filter === "history" ? history : matches.filter((m) => filter === "all" || (filter === "live" ? m.state === "in" : m.prediction.tier !== "standard"));
   const byLeague = useMemo(() => {
     const g = new Map<string, Match[]>();
     for (const m of shown) g.set(m.league, [...(g.get(m.league) ?? []), m]);
@@ -162,7 +165,7 @@ function Index() {
             ))}
           </div>
           <div className="mt-2 flex gap-2 text-xs">
-            {([["all", `Tous (${matches.length})`], ["live", `🔴 En direct (${live.length})`], ["vip", "👑 VIP & 💎"]] as const).map(([k, l]) => (
+            {([["all", `À venir & live (${matches.length})`], ["live", `🔴 En direct (${live.length})`], ["vip", "👑 VIP & 💎"], ["history", `📜 Historique (${history.length})`]] as const).map(([k, l]) => (
               <button key={k} onClick={() => setFilter(k)} className={`rounded-full px-3 py-1.5 ${filter === k ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{l}</button>
             ))}
             {q.isFetching && <span className="ml-auto self-center text-muted-foreground">Sync…</span>}
@@ -170,6 +173,7 @@ function Index() {
         </div>
 
         <h2 className="mt-6 font-display text-lg capitalize text-gold">{fmtDay(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h2>
+        {filter === "history" && history.length > 0 && <p className="mt-1 text-sm text-muted-foreground">Scores exacts trouvés : <b className="text-up">{hits}</b> / {history.length}</p>}
 
         {featured && filter === "all" && (
           <section className="mt-4">
