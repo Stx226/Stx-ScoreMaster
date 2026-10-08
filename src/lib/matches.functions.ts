@@ -1,0 +1,92 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { americanToProb, predict, type Prediction } from "./predict";
+
+export type Team = { name: string; short: string; logo: string | null; record: string | null; score: string | null };
+export type Match = {
+  id: string;
+  date: string; // ISO UTC
+  league: string;
+  state: "pre" | "in" | "post";
+  clock: string;
+  statusText: string;
+  home: Team;
+  away: Team;
+  venue: string | null;
+  hasOdds: boolean;
+  movement: { home: number; away: number } | null; // implied prob change open->close
+  prediction: Prediction;
+};
+
+function ymd(d: Date) {
+  return d.toISOString().slice(0, 10).replace(/-/g, "");
+}
+
+function prettySlug(slug?: string) {
+  if (!slug) return "Football";
+  return slug.replace(/^\d{4}(-\d{2,4})?-/, "").split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapEvent(e: any): Match | null {
+  const c = e.competitions?.[0];
+  if (!c) return null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const h = c.competitors.find((x: any) => x.homeAway === "home") ?? c.competitors[0];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const a = c.competitors.find((x: any) => x.homeAway === "away") ?? c.competitors[1];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const team = (t: any): Team => ({
+    name: t.team?.displayName ?? "?",
+    short: t.team?.abbreviation ?? "",
+    logo: t.team?.logo ?? null,
+    record: t.records?.[0]?.summary ?? null,
+    score: t.score ?? null,
+  });
+  const o = c.odds?.[0];
+  const ml = o?.moneyline;
+  const hp = americanToProb(ml?.home?.close?.odds);
+  const ap = americanToProb(ml?.away?.close?.odds);
+  const dp = americanToProb(ml?.draw?.close?.odds);
+  const hpo = americanToProb(ml?.home?.open?.odds);
+  const apo = americanToProb(ml?.away?.open?.odds);
+  const movement = hp && ap && hpo && apo ? { home: hp - hpo, away: ap - apo } : null;
+  const home = team(h), away = team(a);
+  return {
+    id: String(e.id),
+    date: e.date,
+    league: c.altGameNote || prettySlug(e.season?.slug),
+    state: e.status?.type?.state ?? "pre",
+    clock: e.status?.displayClock ?? "",
+    statusText: e.status?.type?.shortDetail ?? "",
+    home, away,
+    venue: c.venue?.fullName ?? null,
+    hasOdds: !!(hp && ap),
+    movement,
+    prediction: predict({ homeProb: hp, awayProb: ap, drawProb: dp, total: o?.overUnder ?? null, homeRecord: home.record, awayRecord: away.record }),
+  };
+}
+
+export const getMatches = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(d))
+  .handler(async ({ data }) => {
+    const day = new Date(data.date + "T00:00:00Z");
+    const prev = new Date(day.getTime() - 86400000);
+    const urls = [prev, day].map((d) => `https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=${ymd(d)}&limit=1000`);
+    const results = await Promise.allSettled(urls.map((u) => fetch(u).then((r) => (r.ok ? r.json() : Promise.reject(r.status)))));
+    const seen = new Set<string>();
+    const matches: Match[] = [];
+    let failures = 0;
+    for (const r of results) {
+      if (r.status !== "fulfilled") { failures++; continue; }
+      for (const e of r.value.events ?? []) {
+        const m = mapEvent(e);
+        if (!m || seen.has(m.id)) continue;
+        if (m.date.slice(0, 10) !== data.date) continue; // UTC day (Ouagadougou time)
+        seen.add(m.id);
+        matches.push(m);
+      }
+    }
+    matches.sort((x, y) => x.date.localeCompare(y.date));
+    return { matches, error: failures === results.length ? "Source indisponible, nouvel essai automatique…" : null, updatedAt: new Date().toISOString() };
+  });

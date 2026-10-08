@@ -132,13 +132,95 @@
   --sidebar-ring: oklch(0.551 0.027 264.364);
 }
 
+:root {
+  --background: oklch(0.16 0.045 260);
+  --foreground: oklch(0.97 0.01 90);
+  --card: oklch(0.21 0.05 260);
+  --card-foreground: oklch(0.97 0.01 90);
+  --primary: oklch(0.82 0.14 85);
+  --primary-foreground: oklch(0.18 0.04 260);
+  --muted: oklch(0.26 0.045 260);
+  --muted-foreground: oklch(0.72 0.03 250);
+  --border: oklch(0.82 0.14 85 / 18%);
+  --gold: oklch(0.82 0.14 85);
+  --gold-deep: oklch(0.62 0.13 70);
+  --diamond: oklch(0.9 0.08 220);
+  --up: oklch(0.75 0.18 150);
+  --down: oklch(0.65 0.22 25);
+  --live: oklch(0.65 0.24 25);
+}
+
+@theme inline {
+  --color-gold: var(--gold);
+  --color-gold-deep: var(--gold-deep);
+  --color-diamond: var(--diamond);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --color-live: var(--live);
+  --font-display: "Cinzel", serif;
+  --font-sans: "Manrope", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+}
+
 @layer base {
   * {
     border-color: var(--color-border);
   }
 
   body {
-    background-color: var(--color-background);
+    background:
+      radial-gradient(ellipse at 20% -10%, oklch(0.35 0.09 255 / 60%), transparent 55%),
+      radial-gradient(ellipse at 100% 30%, oklch(0.45 0.1 80 / 18%), transparent 50%),
+      var(--color-background);
+    background-attachment: fixed;
     color: var(--color-foreground);
+    font-family: var(--font-sans);
+    min-height: 100vh;
   }
 }
+
+@utility text-gold-gradient {
+  background: linear-gradient(120deg, var(--gold-deep), var(--gold), oklch(0.95 0.08 95), var(--gold));
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 4s linear infinite;
+}
+
+@utility card-lux {
+  background: linear-gradient(160deg, oklch(0.24 0.055 260 / 90%), oklch(0.18 0.045 260 / 90%));
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 40px -15px oklch(0 0 0 / 60%), inset 0 1px 0 oklch(1 0 0 / 5%);
+}
+
+@utility card-vip {
+  border-color: oklch(0.82 0.14 85 / 60%);
+  box-shadow: 0 0 0 1px oklch(0.82 0.14 85 / 30%), 0 0 40px -10px oklch(0.82 0.14 85 / 45%);
+}
+
+@utility card-diamond {
+  border-color: oklch(0.9 0.08 220 / 70%);
+  box-shadow: 0 0 0 1px oklch(0.9 0.08 220 / 35%), 0 0 50px -8px oklch(0.85 0.1 220 / 50%);
+}
+
+@utility btn-gold {
+  background: linear-gradient(135deg, var(--gold-deep), var(--gold), oklch(0.92 0.1 95));
+  color: var(--primary-foreground);
+  box-shadow: 0 6px 24px -8px oklch(0.82 0.14 85 / 70%);
+}
+
+@keyframes shimmer { to { background-position: 200% center; } }
+@keyframes floaty {
+  0% { transform: translateY(105vh) rotateY(0deg) rotateX(20deg); opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { transform: translateY(-10vh) rotateY(720deg) rotateX(380deg); opacity: 0; }
+}
+@keyframes spin3d { to { transform: rotateY(360deg); } }
+@keyframes pulse-live { 50% { opacity: 0.35; } }
+
+.particle { position: absolute; animation: floaty linear infinite; transform-style: preserve-3d; }
+.crown-3d { display: inline-block; animation: spin3d 5s linear infinite; transform-style: preserve-3d; filter: drop-shadow(0 0 8px oklch(0.82 0.14 85 / 80%)); }
+.live-dot { animation: pulse-live 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .particle, .crown-3d, .live-dot { animation: none; } }
