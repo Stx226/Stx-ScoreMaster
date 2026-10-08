@@ -31,7 +31,7 @@ export function recordStrength(summary?: string | null): number | null {
   if (!summary) return null;
   const p = summary.split("-").map(Number);
   if (p.length !== 3 || p.some((x) => !isFinite(x))) return null;
-  const [w, d, l] = p;
+  const [w = 0, d = 0, l = 0] = p;
   const g = w + d + l;
   if (!g) return null;
   return (3 * w + d) / (3 * g); // 0..1
