@@ -15,4 +15,10 @@ describe("predict", () => {
     const p = predict({});
     expect(p.pHome + p.pDraw + p.pAway).toBeCloseTo(1);
   });
+  it("picks sorted by probability, all >= 50%", () => {
+    const p = predict({ total: 2.8 });
+    for (let i = 1; i < p.picks.length; i++) expect(p.picks[i - 1]!.p).toBeGreaterThanOrEqual(p.picks[i]!.p);
+    expect(p.picks.every((x) => x.p >= 0.5)).toBe(true);
+    expect(p.cover).toHaveLength(3);
+  });
 });

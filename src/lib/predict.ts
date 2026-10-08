@@ -12,6 +12,9 @@ export type Prediction = {
   over25: number;
   btts: number;
   tier: "diamond" | "vip" | "standard";
+  over15: number;
+  cover: { score: [number, number]; p: number }[];
+  picks: { label: string; p: number }[];
 };
 
 export function americanToProb(odds: string | number | undefined | null): number | null {
@@ -60,7 +63,8 @@ export function predict(input: {
   const lambdaHome = total * share;
   const lambdaAway = total * (1 - share);
 
-  let pHome = 0, pDraw = 0, pAway = 0, over25 = 0, btts = 0, best = 0;
+  let pHome = 0, pDraw = 0, pAway = 0, over25 = 0, over15 = 0, btts = 0, best = 0;
+  const grid: { score: [number, number]; p: number }[] = [];
   let exact: [number, number] = [1, 1];
   for (let i = 0; i <= 7; i++) {
     for (let j = 0; j <= 7; j++) {
@@ -68,6 +72,8 @@ export function predict(input: {
       if (i > j) pHome += p;
       else if (i === j) pDraw += p;
       else pAway += p;
+      grid.push({ score: [i, j], p });
+      if (i + j > 1) over15 += p;
       if (i + j > 2) over25 += p;
       if (i > 0 && j > 0) btts += p;
       if (p > best) { best = p; exact = [i, j]; }
@@ -82,7 +88,16 @@ export function predict(input: {
   if (pick === "2" && exact[1] <= exact[0]) exact = bestWhere(lambdaHome, lambdaAway, (i, j) => j > i);
   const exactScoreProb = poisson(exact[0], lambdaHome) * poisson(exact[1], lambdaAway);
   const tier = max >= 0.7 ? "diamond" : max >= 0.58 ? "vip" : "standard";
-  return { lambdaHome, lambdaAway, pHome, pDraw, pAway, exactScore: exact, exactScoreProb, pick, confidence: max, over25, btts, tier };
+  over15 /= s; over25 /= s; btts /= s;
+  const cover = grid.sort((x, y) => y.p - x.p).slice(0, 3).map((g) => ({ score: g.score, p: g.p / s }));
+  const picks = [
+    { label: "Victoire domicile (1)", p: pHome }, { label: "Match nul (X)", p: pDraw }, { label: "Victoire extérieur (2)", p: pAway },
+    { label: "Double chance 1X", p: pHome + pDraw }, { label: "Double chance X2", p: pAway + pDraw }, { label: "Double chance 12", p: pHome + pAway },
+    { label: "Plus de 1.5 buts", p: over15 }, { label: "Moins de 3.5 buts", p: 1 - grid.filter((g) => g.score[0] + g.score[1] > 3).reduce((a, g) => a + g.p, 0) },
+    { label: "Plus de 2.5 buts", p: over25 }, { label: "Moins de 2.5 buts", p: 1 - over25 },
+    { label: "Les 2 équipes marquent", p: btts }, { label: "Les 2 ne marquent pas", p: 1 - btts },
+  ].filter((x) => x.p >= 0.5).sort((x, y) => y.p - x.p).slice(0, 5);
+  return { lambdaHome, lambdaAway, pHome, pDraw, pAway, exactScore: exact, exactScoreProb, pick, confidence: max, over25, over15, btts, tier, cover, picks };
 }
 
 function bestWhere(lh: number, la: number, ok: (i: number, j: number) => boolean): [number, number] {
