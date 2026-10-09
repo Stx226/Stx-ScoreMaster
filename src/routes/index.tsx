@@ -92,6 +92,15 @@ function MatchCard({ m }: { m: Match }) {
         <div className="bg-gold" style={{ width: pct(p.pHome) }} /><div className="bg-muted-foreground/50" style={{ width: pct(p.pDraw) }} /><div className="bg-diamond" style={{ width: pct(p.pAway) }} />
       </div>
       <div className="mt-1 flex justify-between font-mono text-[11px] text-muted-foreground"><span>1 {pct(p.pHome)}</span><span>X {pct(p.pDraw)}</span><span>2 {pct(p.pAway)}</span></div>
+      <div className="mt-3 space-y-1">
+        {p.picks.slice(0, 3).map((k, i) => (
+          <div key={k.label} className="flex items-center justify-between text-xs"><span>{i === 0 ? "👑 " : "• "}{k.label}</span><span className="font-mono font-bold text-gold">{pct(k.p)}</span></div>
+        ))}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-1 text-[11px]"><span className="text-muted-foreground">Couverture :</span>{p.cover.map((c) => <span key={c.score.join()} className="rounded bg-muted px-1.5 font-mono">{c.score[0]}-{c.score[1]} · {pct(c.p)}</span>)}</div>
+      {m.movement && Math.max(Math.abs(m.movement.home), Math.abs(m.movement.away)) >= 0.03 && (
+        <div className="mt-2 rounded-lg bg-diamond/15 px-2 py-1 text-[11px]">💰 Smart money sur <b>{m.movement.home > m.movement.away ? m.home.name : m.away.name}</b> (cote en baisse)</div>
+      )}
       <button onClick={() => setOpen(!open)} className="mt-3 w-full text-xs text-muted-foreground hover:text-gold">{open ? "Masquer l'analyse ▲" : "Voir l'analyse ▼"}</button>
       {open && (
         <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
@@ -116,7 +125,7 @@ function Stat({ k, v }: { k: string; v: string }) {
 function Index() {
   const [today, setToday] = useState(todayUTC);
   const [date, setDate] = useState(today);
-  const [filter, setFilter] = useState<"all" | "live" | "vip" | "history">("all");
+  const [filter, setFilter] = useState<"all" | "live" | "vip" | "exact" | "coupon" | "history">("all");
   useEffect(() => { const t = setInterval(() => setToday(todayUTC()), 60000); return () => clearInterval(t); }, []);
 
   const q = useQuery({
@@ -132,7 +141,11 @@ function Index() {
   const matches = all.filter((m) => m.state !== "post");
   const live = matches.filter((m) => m.state === "in");
   const hits = history.filter((m) => Number(m.home.score) === m.prediction.exactScore[0] && Number(m.away.score) === m.prediction.exactScore[1]).length;
-  const shown = filter === "history" ? history : matches.filter((m) => filter === "all" || (filter === "live" ? m.state === "in" : m.prediction.tier !== "standard"));
+  const upcoming = matches.filter((m) => m.state === "pre");
+  const exactTop = [...upcoming].sort((a, b) => b.prediction.exactScoreProb - a.prediction.exactScoreProb).slice(0, 12);
+  const coupon = [...upcoming].map((m) => ({ m, k: m.prediction.picks[0] })).filter((x) => x.k && x.k.p >= 0.75).sort((a, b) => b.k!.p - a.k!.p).slice(0, 5);
+  const couponProb = coupon.reduce((a, x) => a * x.k!.p, 1);
+  const shown = filter === "history" ? history : filter === "exact" ? exactTop : filter === "coupon" ? [] : matches.filter((m) => filter === "all" || (filter === "live" ? m.state === "in" : m.prediction.tier !== "standard"));
   const byLeague = useMemo(() => {
     const g = new Map<string, Match[]>();
     for (const m of shown) g.set(m.league, [...(g.get(m.league) ?? []), m]);
@@ -152,7 +165,7 @@ function Index() {
 
         <section className="py-6 text-center">
           <h1 className="font-display text-3xl font-extrabold md:text-5xl"><span className="text-gold-gradient">Le score exact</span> de chaque match</h1>
-          <p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground">Tous les championnats, mis à jour automatiquement toutes les 20 secondes. Heures affichées en GMT (Ouagadougou).</p>
+          <p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground">Matchs réels · heure GMT (Ouagadougou)</p>
         </section>
 
         <div className="sticky top-0 z-10 -mx-4 bg-background/80 px-4 py-3 backdrop-blur">
@@ -164,8 +177,8 @@ function Index() {
               </button>
             ))}
           </div>
-          <div className="mt-2 flex gap-2 text-xs">
-            {([["all", `À venir & live (${matches.length})`], ["live", `🔴 En direct (${live.length})`], ["vip", "👑 VIP & 💎"], ["history", `📜 Historique (${history.length})`]] as const).map(([k, l]) => (
+          <div className="mt-2 flex gap-2 overflow-x-auto whitespace-nowrap text-xs">
+            {([["all", `À venir & live (${matches.length})`], ["live", `🔴 En direct (${live.length})`], ["vip", "👑 VIP & 💎"], ["exact", "🎯 Scores exacts sûrs"], ["coupon", "🎟 Coupon"], ["history", `📜 Historique (${history.length})`]] as const).map(([k, l]) => (
               <button key={k} onClick={() => setFilter(k)} className={`rounded-full px-3 py-1.5 ${filter === k ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{l}</button>
             ))}
             {q.isFetching && <span className="ml-auto self-center text-muted-foreground">Sync…</span>}
@@ -182,9 +195,20 @@ function Index() {
           </section>
         )}
 
+        {filter === "coupon" && (
+          <section className="card-lux card-diamond mx-auto mt-6 max-w-lg rounded-2xl p-5">
+            <h3 className="text-center font-display text-xl text-gold-gradient">👑 Coupon du jour</h3>
+            {coupon.length ? <>
+              <ul className="mt-4 divide-y divide-border">{coupon.map(({ m, k }) => (
+                <li key={m.id} className="py-2 text-sm"><div className="flex justify-between"><b>{m.home.name} – {m.away.name}</b><span className="font-mono text-gold">{pct(k!.p)}</span></div>
+                <div className="text-xs text-muted-foreground">{fmtTime(m.date)} GMT · {m.league} · {k!.label} · score {m.prediction.exactScore.join("-")}</div></li>))}</ul>
+              <p className="mt-3 text-center text-sm">Probabilité combinée : <b className="text-gold">{pct(couponProb)}</b></p>
+            </> : <p className="mt-4 text-center text-sm text-muted-foreground">Aucun pick à 75 % ou plus pour l'instant.</p>}
+          </section>
+        )}
         {q.isLoading && <p className="mt-10 text-center text-muted-foreground">Chargement des matchs…</p>}
         {q.data?.error && <p className="mt-10 text-center text-down">{q.data.error}</p>}
-        {!q.isLoading && !shown.length && !q.data?.error && <p className="mt-10 text-center text-muted-foreground">Aucun match pour ce filtre.</p>}
+        {!q.isLoading && filter !== "coupon" && !shown.length && !q.data?.error && <p className="mt-10 text-center text-muted-foreground">Aucun match pour ce filtre.</p>}
 
         {byLeague.map(([league, ms]) => (
           <section key={league} className="mt-8">
