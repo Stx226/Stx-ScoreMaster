@@ -1,7 +1,7 @@
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, Lightformer } from "@react-three/drei";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Color, DodecahedronGeometry, Group, Vector3 } from "three";
+import { Color, DodecahedronGeometry, Group, Quaternion, Vector3 } from "three";
 
 function Ball({ reduced }: { reduced: boolean }) {
   const group = useRef<Group>(null);
@@ -28,7 +28,7 @@ function Ball({ reduced }: { reduced: boolean }) {
   });
   return <group ref={group} rotation={[0.12, 0, 0.2]}>
     <mesh><sphereGeometry args={[1, 48, 32]} /><meshStandardMaterial color={palette.leather} roughness={0.5} metalness={0.15} /></mesh>
-    {panels.map((v, i) => <group key={i} position={v.clone().multiplyScalar(1.004)} quaternion={new Group().quaternion.setFromUnitVectors(new Vector3(0, 0, 1), v)}>
+    {panels.map((v, i) => <group key={i} position={v.clone().multiplyScalar(1.004)} quaternion={new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), v)}>
       <mesh><circleGeometry args={[0.22, 5]} /><meshStandardMaterial color={palette.seam} roughness={0.7} /></mesh>
       <mesh position-z={0.001}><circleGeometry args={[0.195, 5]} /><meshStandardMaterial color={palette.gold} roughness={0.26} metalness={0.8} /></mesh>
     </group>)}
