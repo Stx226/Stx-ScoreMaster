@@ -8,3 +8,8 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Resolve competition names using official ESPN league IDs, not seasonal slugs, to avoid misidentifying tournaments.
+- Keep the analytical Poisson engine independent of decorative 3D rendering; the modal exact score must never be forced to match the 1X2 pick.
+- Lazy-load the decorative React Three Fiber scene behind ClientOnly to preserve server rendering and prediction performance.
+- Never claim simulations or independent AI votes were executed without stored, verifiable execution results.
