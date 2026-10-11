@@ -223,4 +223,5 @@
 .particle { position: absolute; animation: floaty linear infinite; transform-style: preserve-3d; }
 .crown-3d { display: inline-block; animation: spin3d 5s linear infinite; transform-style: preserve-3d; filter: drop-shadow(0 0 8px oklch(0.82 0.14 85 / 80%)); }
 .live-dot { animation: pulse-live 1.2s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .particle, .crown-3d, .live-dot { animation: none; } }
+.football-scene { width: 150px; height: 140px; margin: 0 auto; }
+@media (prefers-reduced-motion: reduce) { .particle, .crown-3d, .live-dot, .text-gold-gradient { animation: none; } }

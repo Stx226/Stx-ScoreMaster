@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { competitionName } from "./competitions";
 import { z } from "zod";
 import { americanToProb, predict, type Prediction } from "./predict";
 
@@ -22,33 +23,10 @@ function ymd(d: Date) {
   return d.toISOString().slice(0, 10).replace(/-/g, "");
 }
 
-const FR: [RegExp, string][] = [
-  [/english-premier-league/, "Angleterre · Premier League"], [/english-league-championship/, "Angleterre · Championship"],
-  [/english-league-one/, "Angleterre · League One"], [/english-league-two/, "Angleterre · League Two"],
-  [/spanish-laliga-2|segunda/, "Espagne · LaLiga 2"], [/spanish-laliga|laliga/, "Espagne · LaLiga"],
-  [/italian-serie-a/, "Italie · Serie A"], [/italian-serie-b/, "Italie · Serie B"],
-  [/german-bundesliga-2|2-bundesliga/, "Allemagne · 2. Bundesliga"], [/german-bundesliga/, "Allemagne · Bundesliga"],
-  [/french-ligue-1/, "France · Ligue 1"], [/french-ligue-2/, "France · Ligue 2"],
-  [/dutch-eredivisie/, "Pays-Bas · Eredivisie"], [/portuguese/, "Portugal · Liga Portugal"], [/turkish/, "Turquie · Süper Lig"],
-  [/belgian/, "Belgique · Pro League"], [/scottish/, "Écosse · Premiership"], [/saudi/, "Arabie saoudite · Saudi Pro League"],
-  [/uefa-champions-league/, "UEFA · Ligue des champions"], [/uefa-europa-conference/, "UEFA · Ligue Conférence"], [/uefa-europa-league/, "UEFA · Ligue Europa"],
-  [/uefa-nations/, "UEFA · Ligue des nations"], [/world-cup-qualifying-uefa|wc-qualifying-uefa/, "Éliminatoires Coupe du monde · Europe"],
-  [/world-cup-qualifying-caf|wc-qualifying-caf/, "Éliminatoires Coupe du monde · Afrique"], [/world-cup-qualifying/, "Éliminatoires Coupe du monde"],
-  [/africa-cup|african-nations/, "CAF · Coupe d'Afrique des nations"], [/caf-champions/, "CAF · Ligue des champions"],
-  [/friendly|friendlies/, "Matchs amicaux internationaux"], [/mls|major-league-soccer/, "États-Unis · MLS"],
-  [/brazil|brasileir/, "Brésil · Série A"], [/argentin/, "Argentine · Liga Profesional"], [/mexican|liga-mx/, "Mexique · Liga MX"],
-  [/copa-libertadores/, "CONMEBOL · Copa Libertadores"], [/copa-sudamericana/, "CONMEBOL · Copa Sudamericana"],
-];
-function prettySlug(slug?: string) {
-  if (!slug) return "Football";
-  for (const [r, n] of FR) if (r.test(slug)) return n;
-  return slug.replace(/^\d{4}(-\d{2,4})?-/, "").split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-}
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapEvent(e: any): Match | null {
   const c = e.competitions?.[0];
-  if (!c) return null;
+  if (!c || !Array.isArray(c.competitors) || c.competitors.length < 2) return null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const h = c.competitors.find((x: any) => x.homeAway === "home") ?? c.competitors[0];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -73,12 +51,12 @@ function mapEvent(e: any): Match | null {
   return {
     id: String(e.id),
     date: e.date,
-    league: prettySlug(e.season?.slug),
+    league: competitionName(e.uid ?? c.uid),
     state: e.status?.type?.state ?? "pre",
     clock: e.status?.displayClock ?? "",
     statusText: e.status?.type?.shortDetail ?? "",
     home, away,
-    venue: c.venue?.fullName ?? null,
+    venue: c.venue?.fullName ?? c.venue?.displayName ?? e.venue?.displayName ?? null,
     hasOdds: !!(hp && ap),
     movement,
     prediction: predict({ homeProb: hp, awayProb: ap, drawProb: dp, total: o?.overUnder ?? null, homeRecord: home.record, awayRecord: away.record }),
@@ -106,5 +84,5 @@ export const getMatches = createServerFn({ method: "GET" })
       }
     }
     matches.sort((x, y) => x.date.localeCompare(y.date));
-    return { matches, error: failures === results.length ? "Source indisponible, nouvel essai automatique…" : null, updatedAt: new Date().toISOString() };
+    return { matches, error: failures === results.length ? "Source indisponible, nouvel essai automatique…" : failures ? "Couverture partielle : une source est momentanément indisponible." : null, updatedAt: new Date().toISOString() };
   });
