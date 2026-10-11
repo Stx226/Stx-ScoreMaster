@@ -1,13 +1,23 @@
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, Lightformer } from "@react-three/drei";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Color, DodecahedronGeometry, Group, Quaternion, Vector3 } from "three";
+import { Color, DodecahedronGeometry, Group, Quaternion, SRGBColorSpace, Vector3 } from "three";
 
 function Ball({ reduced }: { reduced: boolean }) {
   const group = useRef<Group>(null);
   const palette = useMemo(() => {
     const css = getComputedStyle(document.documentElement);
-    return { gold: new Color(css.getPropertyValue("--gold")), leather: new Color(css.getPropertyValue("--foreground")), seam: new Color(css.getPropertyValue("--background")) };
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext("2d");
+    const color = (token: string) => {
+      if (!ctx) return new Color();
+      ctx.fillStyle = css.getPropertyValue(token).trim();
+      ctx.fillRect(0, 0, 1, 1);
+      const pixels = ctx.getImageData(0, 0, 1, 1).data;
+      return new Color().setRGB((pixels[0] ?? 0) / 255, (pixels[1] ?? 0) / 255, (pixels[2] ?? 0) / 255, SRGBColorSpace);
+    };
+    return { gold: color("--gold"), leather: color("--foreground"), seam: color("--background") };
   }, []);
   const panels = useMemo(() => {
     const geo = new DodecahedronGeometry(1);
