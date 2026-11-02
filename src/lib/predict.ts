@@ -41,35 +41,103 @@ export function recordStrength(summary?: string | null): number | null {
   return (3 * w + d) / (3 * g); // 0..1
 }
 
+/** Last-five form string such as "WWDLW" -> 0..1 points ratio. */
+export function formStrength(form?: string | null): number | null {
+  const f = (form ?? "").toUpperCase().replace(/[^WDL]/g, "");
+  if (!f) return null;
+  let pts = 0;
+  for (const c of f) pts += c === "W" ? 3 : c === "D" ? 1 : 0;
+  return pts / (3 * f.length);
+}
+
+// Dixon-Coles low-score dependence (negative rho: more 0-0/1-1, fewer 1-0/0-1).
+const RHO = -0.08;
+function dc(i: number, j: number, lh: number, la: number) {
+  if (i === 0 && j === 0) return 1 - lh * la * RHO;
+  if (i === 0 && j === 1) return 1 + lh * RHO;
+  if (i === 1 && j === 0) return 1 + la * RHO;
+  if (i === 1 && j === 1) return 1 - RHO;
+  return 1;
+}
+
+function outcome(lh: number, la: number) {
+  let h = 0, d = 0, a = 0;
+  for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) {
+    const p = poisson(i, lh) * poisson(j, la) * dc(i, j, lh, la);
+    if (i > j) h += p; else if (i === j) d += p; else a += p;
+  }
+  const s = h + d + a;
+  return { h: h / s, d: d / s, a: a / s };
+}
+
+/** Expected goals implied by an over/under line and the de-vigged probability of "over". */
+export function totalFromOverUnder(line: number, pOver: number): number {
+  const over = (t: number) => {
+    let below = 0, at = 0;
+    for (let k = 0; k <= 30; k++) { const p = poisson(k, t); if (k < line) below += p; else if (k === line) at += p; }
+    return (1 - below - at) / (1 - at);
+  };
+  let lo = 0.3, hi = 9;
+  for (let n = 0; n < 50; n++) { const mid = (lo + hi) / 2; if (over(mid) < pOver) lo = mid; else hi = mid; }
+  return (lo + hi) / 2;
+}
+
+/** Finds the home/away goal rates whose Poisson (Dixon-Coles) 1X2 best reproduces the market. */
+export function fitMarket(h: number, d: number, a: number, total: number | null): { lh: number; la: number } {
+  const totals = total ? [total] : Array.from({ length: 61 }, (_, i) => 1.5 + i * 0.05);
+  let best = { lh: 1.3, la: 1.1, err: Infinity };
+  for (const t of totals) for (let s = 0.06; s <= 0.94; s += 0.01) {
+    const o = outcome(t * s, t * (1 - s));
+    const err = (o.h - h) ** 2 + (o.d - d) ** 2 + (o.a - a) ** 2;
+    if (err < best.err) best = { lh: t * s, la: t * (1 - s), err };
+  }
+  return { lh: best.lh, la: best.la };
+}
+
 export function predict(input: {
   homeProb?: number | null;
   awayProb?: number | null;
   drawProb?: number | null;
+  /** Explicit expected total goals (overrides the over/under market). */
   total?: number | null;
+  ouLine?: number | null;
+  overProb?: number | null;
+  underProb?: number | null;
   homeRecord?: string | null;
   awayRecord?: string | null;
+  homeForm?: string | null;
+  awayForm?: string | null;
 }): Prediction {
-  let diff = 0.08; // home advantage default
   const { homeProb: h, awayProb: a, drawProb: d } = input;
-  if (h && a) {
-    const s = h + a + (d ?? 0.27);
-    diff = h / s - a / s;
-  } else {
-    const hs = recordStrength(input.homeRecord);
-    const as = recordStrength(input.awayRecord);
-    if (hs !== null && as !== null) diff = (hs - as) * 0.9 + 0.08;
+  let marketTotal: number | null = input.total && Number.isFinite(input.total) && input.total > 0 ? Math.min(input.total, 12) : null;
+  if (!marketTotal && input.ouLine && input.overProb && input.underProb) {
+    marketTotal = totalFromOverUnder(input.ouLine, input.overProb / (input.overProb + input.underProb));
   }
-  const total = input.total && Number.isFinite(input.total) && input.total > 0 ? Math.min(input.total, 12) : 2.6;
-  const share = Math.min(0.85, Math.max(0.15, 0.5 + diff * 0.55));
-  const lambdaHome = total * share;
-  const lambdaAway = total * (1 - share);
+  let lambdaHome: number, lambdaAway: number;
+  if (h && a) {
+    const dd = d ?? Math.max(0.16, 0.3 - Math.abs(h - a) * 0.2);
+    const s = h + a + dd;
+    const fit = fitMarket(h / s, dd / s, a / s, marketTotal);
+    lambdaHome = fit.lh; lambdaAway = fit.la;
+  } else {
+    const strength = (rec?: string | null, form?: string | null) => {
+      const r = recordStrength(rec), f = formStrength(form);
+      return r !== null && f !== null ? r * 0.6 + f * 0.4 : r ?? f;
+    };
+    const hs = strength(input.homeRecord, input.homeForm), as = strength(input.awayRecord, input.awayForm);
+    const diff = hs !== null && as !== null ? (hs - as) * 0.9 + 0.08 : 0.08;
+    // Mismatches produce more goals on average when no total market exists.
+    const total = marketTotal ?? 2.6 + Math.min(0.6, Math.abs(diff) * 0.8);
+    const share = Math.min(0.85, Math.max(0.15, 0.5 + diff * 0.55));
+    lambdaHome = total * share; lambdaAway = total * (1 - share);
+  }
 
   let pHome = 0, pDraw = 0, pAway = 0, over25 = 0, over15 = 0, btts = 0, best = 0;
   const grid: { score: [number, number]; p: number }[] = [];
   let exact: [number, number] = [1, 1];
   for (let i = 0; i <= 40; i++) {
     for (let j = 0; j <= 40; j++) {
-      const p = poisson(i, lambdaHome) * poisson(j, lambdaAway);
+      const p = poisson(i, lambdaHome) * poisson(j, lambdaAway) * dc(i, j, lambdaHome, lambdaAway);
       if (i > j) pHome += p;
       else if (i === j) pDraw += p;
       else pAway += p;
