@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { predict, americanToProb, recordStrength } from "./predict";
+import { predict, americanToProb, recordStrength, livePredict, liveMinute } from "./predict";
 
 describe("predict", () => {
   it("converts american odds", () => {
@@ -37,3 +37,14 @@ it("normalizes under 3.5 and retains the high-scoring tail", () => {
  expect(p.cover[0]?.p).toBeCloseTo(p.exactScoreProb, 10);
 });
 it("reads ESPN wins losses draws", () => { expect(recordStrength("2-1-3")).toBe(0.5); });
+it("live projection keeps the current score when the match is at 90 minutes", () => {
+  const l = livePredict(1.6, 1.1, 2, 1, 90);
+  expect(l.exactScore).toEqual([2, 1]);
+  expect(l.pHome).toBeCloseTo(1, 10);
+});
+it("live projection never predicts fewer goals than already scored", () => {
+  const l = livePredict(2, 1, 0, 3, 30);
+  expect(l.cover.every(c => c.score[0] >= 0 && c.score[1] >= 3)).toBe(true);
+  expect(l.pHome + l.pDraw + l.pAway).toBeCloseTo(1, 10);
+});
+it("parses live minutes", () => { expect(liveMinute("67'", "")).toBe(67); expect(liveMinute("45'+2'", "")).toBe(45); expect(liveMinute("", "HT")).toBe(45); });

@@ -225,3 +225,19 @@
 .live-dot { animation: pulse-live 1.2s ease-in-out infinite; }
 .football-scene { width: 150px; height: 140px; margin: 0 auto; }
 @media (prefers-reduced-motion: reduce) { .particle, .crown-3d, .live-dot, .text-gold-gradient { animation: none; } }
+@utility score-medallion {
+  background: radial-gradient(circle at 50% 0%, oklch(0.82 0.14 85 / 22%), transparent 70%), oklch(0.14 0.04 260 / 80%);
+  border: 1px solid oklch(0.82 0.14 85 / 40%);
+  box-shadow: inset 0 0 20px oklch(0.82 0.14 85 / 12%), 0 8px 24px -12px oklch(0.82 0.14 85 / 60%);
+}
+@utility logo-ring {
+  background: radial-gradient(circle, oklch(0.97 0.01 90 / 10%), oklch(0.14 0.04 260 / 70%));
+  border: 1.5px solid oklch(0.82 0.14 85 / 45%);
+  box-shadow: 0 0 18px -6px oklch(0.82 0.14 85 / 60%);
+}
+@utility card-pattern {
+  background-image:
+    radial-gradient(circle at 100% 0%, oklch(0.82 0.14 85 / 10%), transparent 40%),
+    radial-gradient(circle at 0% 100%, oklch(0.9 0.08 220 / 8%), transparent 45%),
+    linear-gradient(160deg, oklch(0.24 0.055 260 / 92%), oklch(0.18 0.045 260 / 92%));
+}

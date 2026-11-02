@@ -99,3 +99,31 @@ export function predict(input: {
   ].filter((x) => x.p >= 0.5).sort((x, y) => y.p - x.p).slice(0, 5);
   return { lambdaHome, lambdaAway, pHome, pDraw, pAway, exactScore: exact, exactScoreProb, pick, confidence: max, over25, over15, btts, tier, cover, picks };
 }
+
+export type LiveProjection = { exactScore: [number, number]; exactScoreProb: number; pHome: number; pDraw: number; pAway: number; cover: { score: [number, number]; p: number }[] };
+
+/** In-play projection: current score + Poisson goals for the remaining time (pre-match rates scaled by minutes left). */
+export function livePredict(lambdaHome: number, lambdaAway: number, goalsHome: number, goalsAway: number, minute: number): LiveProjection {
+  const left = Math.max(0, Math.min(1, (90 - minute) / 90));
+  const rh = lambdaHome * left, ra = lambdaAway * left;
+  let pHome = 0, pDraw = 0, pAway = 0, s = 0;
+  const grid: { score: [number, number]; p: number }[] = [];
+  for (let i = 0; i <= 15; i++) for (let j = 0; j <= 15; j++) {
+    const p = poisson(i, rh) * poisson(j, ra);
+    const fh = goalsHome + i, fa = goalsAway + j;
+    s += p;
+    if (fh > fa) pHome += p; else if (fh === fa) pDraw += p; else pAway += p;
+    grid.push({ score: [fh, fa], p });
+  }
+  for (const g of grid) g.p /= s;
+  const cover = grid.sort((x, y) => y.p - x.p).slice(0, 3);
+  const top = cover[0] ?? { score: [goalsHome, goalsAway] as [number, number], p: 1 };
+  return { exactScore: top.score, exactScoreProb: top.p, pHome: pHome / s, pDraw: pDraw / s, pAway: pAway / s, cover };
+}
+
+/** Parses ESPN live clocks such as "67'", "45'+2'" or half-time labels. */
+export function liveMinute(clock: string, status: string): number | null {
+  if (/mi-temps|half|^ht$/i.test(status.trim())) return 45;
+  const n = parseInt(clock, 10);
+  return Number.isFinite(n) ? Math.min(n, 90) : null;
+}
