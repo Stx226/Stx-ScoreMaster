@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { competitionName } from "./competitions";
 import { z } from "zod";
-import { americanToProb, predict, type Prediction } from "./predict";
+import { americanToProb, predict, recordStrength, type Prediction } from "./predict";
 
 export type Team = { name: string; short: string; logo: string | null; record: string | null; score: string | null };
 export type Match = {
@@ -15,6 +15,7 @@ export type Match = {
   away: Team;
   venue: string | null;
   hasOdds: boolean;
+  source: "odds" | "form" | "base";
   movement: { home: number; away: number } | null; // implied prob change open->close
   prediction: Prediction;
 };
@@ -58,6 +59,7 @@ function mapEvent(e: any): Match | null {
     home, away,
     venue: c.venue?.fullName ?? c.venue?.displayName ?? e.venue?.displayName ?? null,
     hasOdds: !!(hp && ap),
+    source: hp && ap ? "odds" : recordStrength(home.record) !== null && recordStrength(away.record) !== null ? "form" : "base",
     movement,
     prediction: predict({ homeProb: hp, awayProb: ap, drawProb: dp, total: o?.overUnder ?? null, homeRecord: home.record, awayRecord: away.record }),
   };
