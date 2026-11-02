@@ -28,19 +28,44 @@ const fmtDay = (d: string, opts: Intl.DateTimeFormatOptions) => new Date(d + "T1
 const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { timeZone: "UTC", hour: "2-digit", minute: "2-digit" });
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
+function Coin({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 40 40" className="coin-3d">
+      <defs>
+        <radialGradient id="cg" cx="35%" cy="30%" r="75%"><stop offset="0" stopColor="var(--gold-light)" /><stop offset=".45" stopColor="var(--gold)" /><stop offset="1" stopColor="var(--gold-deep)" /></radialGradient>
+        <linearGradient id="cr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="var(--gold-light)" /><stop offset="1" stopColor="var(--gold-deep)" /></linearGradient>
+      </defs>
+      <circle cx="20" cy="20" r="19" fill="url(#cr)" />
+      <circle cx="20" cy="20" r="15.5" fill="url(#cg)" stroke="var(--gold-deep)" strokeWidth=".8" />
+      <path d="M13 24l2-8 5 4 5-4 2 8z" fill="var(--gold-deep)" opacity=".75" />
+      <ellipse cx="14" cy="12" rx="5" ry="2.2" fill="var(--gold-light)" opacity=".7" transform="rotate(-30 14 12)" />
+    </svg>
+  );
+}
+
+function Gem({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 40 36" className="gem-3d">
+      <defs>
+        <linearGradient id="gm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="var(--diamond-light)" /><stop offset=".5" stopColor="var(--diamond)" /><stop offset="1" stopColor="var(--diamond-deep)" /></linearGradient>
+      </defs>
+      <path d="M8 2h24l7 10L20 34 1 12z" fill="url(#gm)" />
+      <path d="M1 12h38M8 2l5 10 7-10 7 10 5-10M13 12l7 22 7-22" fill="none" stroke="var(--diamond-light)" strokeWidth=".7" opacity=".85" />
+      <path d="M13 12l7-10 7 10z" fill="var(--diamond-light)" opacity=".55" />
+      <circle cx="11" cy="7" r="1.4" fill="var(--diamond-light)" className="sparkle" />
+    </svg>
+  );
+}
+
 function Particles() {
-  const items = useMemo(() => Array.from({ length: 22 }, (_, i) => ({
-    left: (i * 37) % 100, delay: (i * 1.7) % 18, dur: 14 + (i % 7) * 3, size: 6 + (i % 4) * 4, diamond: i % 3 === 0,
+  const items = useMemo(() => Array.from({ length: 26 }, (_, i) => ({
+    left: (i * 37 + (i % 5) * 7) % 100, delay: (i * 1.7) % 20, dur: 16 + (i % 7) * 3, size: 12 + (i % 4) * 5, diamond: i % 3 === 0, depth: i % 3,
   })), []);
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden" style={{ perspective: 600 }}>
+    <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden" style={{ perspective: 700 }}>
       {items.map((p, i) => (
-        <span key={i} className="particle" style={{ left: `${p.left}%`, animationDelay: `-${p.delay}s`, animationDuration: `${p.dur}s` }}>
-          {p.diamond ? (
-            <svg width={p.size * 1.6} height={p.size * 1.6} viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z" fill="var(--diamond)" opacity=".8" /><path d="M2 9h20M12 21 8 9l4-6 4 6z" stroke="oklch(1 0 0 / 60%)" fill="none" strokeWidth=".8" /></svg>
-          ) : (
-            <span className="block rounded-full btn-gold" style={{ width: p.size, height: p.size }} />
-          )}
+        <span key={i} className="particle" style={{ left: `${p.left}%`, animationDelay: `-${p.delay}s`, animationDuration: `${p.dur}s`, opacity: 1 - p.depth * 0.25, filter: p.depth === 2 ? "blur(1px)" : undefined }}>
+          {p.diamond ? <Gem size={p.size * 1.3} /> : <Coin size={p.size} />}
         </span>
       ))}
     </div>
@@ -103,6 +128,7 @@ function MatchCard({ m }: { m: Match }) {
           <div className="text-[9px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Score exact</div>
           <div className="font-mono text-4xl font-extrabold leading-none text-gold-gradient">{p.exactScore[0]}<span className="mx-1 text-2xl">-</span>{p.exactScore[1]}</div>
           <div className="mt-1 font-mono text-[10px] text-muted-foreground">proba {pct(p.exactScoreProb)}</div>
+          {p.pickScore.score.join() !== p.exactScore.join() && <div className="mt-1.5 border-t border-gold/20 pt-1 text-[10px] leading-tight text-muted-foreground">Si {p.pick === "X" ? "nul" : `victoire ${p.pick === "1" ? m.home.short || m.home.name : m.away.short || m.away.name}`}<br /><b className="font-mono text-xs text-gold">{p.pickScore.score[0]}-{p.pickScore.score[1]}</b> · {pct(p.pickScore.p)}</div>}
         </div>
         <div className="flex flex-col items-center gap-1.5 text-center"><Logo src={m.away.logo} name={m.away.name} /><span className="line-clamp-2 text-sm font-semibold leading-tight">{m.away.name}</span>{fmtRecord(m.away.record) && <span className="font-mono text-[10px] text-muted-foreground">{fmtRecord(m.away.record)}</span>}</div>
       </div>
