@@ -1,9 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { competitionName } from "./competitions";
 import { z } from "zod";
-import { americanToProb, formStrength, predict, recordStrength, type Prediction } from "./predict";
+import { americanToProb, predict, type Prediction } from "./predict";
 
-export type Team = { name: string; short: string; logo: string | null; record: string | null; form: string | null; score: string | null };
+export type Team = { name: string; short: string; logo: string | null; record: string | null; score: string | null };
 export type Match = {
   id: string;
   date: string; // ISO UTC
@@ -15,7 +15,6 @@ export type Match = {
   away: Team;
   venue: string | null;
   hasOdds: boolean;
-  source: "odds" | "form" | "base";
   movement: { home: number; away: number } | null; // implied prob change open->close
   prediction: Prediction;
 };
@@ -38,7 +37,6 @@ function mapEvent(e: any): Match | null {
     short: t.team?.abbreviation ?? "",
     logo: t.team?.logo ?? null,
     record: t.records?.[0]?.summary ?? null,
-    form: typeof t.form === "string" ? t.form : null,
     score: t.score ?? null,
   });
   const o = c.odds?.[0];
@@ -60,9 +58,8 @@ function mapEvent(e: any): Match | null {
     home, away,
     venue: c.venue?.fullName ?? c.venue?.displayName ?? e.venue?.displayName ?? null,
     hasOdds: !!(hp && ap),
-    source: hp && ap ? "odds" : (recordStrength(home.record) ?? formStrength(home.form)) !== null && (recordStrength(away.record) ?? formStrength(away.form)) !== null ? "form" : "base",
     movement,
-    prediction: predict({ homeProb: hp, awayProb: ap, drawProb: dp, ouLine: typeof o?.overUnder === "number" ? o.overUnder : null, overProb: americanToProb(o?.total?.over?.close?.odds ?? o?.total?.over?.open?.odds), underProb: americanToProb(o?.total?.under?.close?.odds ?? o?.total?.under?.open?.odds), homeForm: home.form, awayForm: away.form, homeRecord: home.record, awayRecord: away.record }),
+    prediction: predict({ homeProb: hp, awayProb: ap, drawProb: dp, total: o?.overUnder ?? null, homeRecord: home.record, awayRecord: away.record }),
   };
 }
 

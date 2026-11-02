@@ -133,7 +133,7 @@
 }
 
 :root {
-  --background: oklch(0.14 0.04 262);
+  --background: oklch(0.16 0.045 260);
   --foreground: oklch(0.97 0.01 90);
   --card: oklch(0.21 0.05 260);
   --card-foreground: oklch(0.97 0.01 90);
@@ -143,11 +143,8 @@
   --muted-foreground: oklch(0.72 0.03 250);
   --border: oklch(0.82 0.14 85 / 18%);
   --gold: oklch(0.82 0.14 85);
-  --gold-deep: oklch(0.58 0.12 65);
-  --gold-light: oklch(0.95 0.09 95);
-  --diamond: oklch(0.86 0.09 215);
-  --diamond-light: oklch(0.98 0.03 210);
-  --diamond-deep: oklch(0.6 0.12 235);
+  --gold-deep: oklch(0.62 0.13 70);
+  --diamond: oklch(0.9 0.08 220);
   --up: oklch(0.75 0.18 150);
   --down: oklch(0.65 0.22 25);
   --live: oklch(0.65 0.24 25);
@@ -172,11 +169,8 @@
 
   body {
     background:
-      radial-gradient(ellipse at 20% -10%, oklch(0.36 0.1 258 / 60%), transparent 55%),
-      radial-gradient(ellipse at 100% 30%, oklch(0.5 0.11 82 / 16%), transparent 50%),
-      radial-gradient(ellipse at 0% 90%, oklch(0.45 0.08 215 / 14%), transparent 50%),
-      repeating-linear-gradient(45deg, oklch(0.82 0.14 85 / 3%) 0 1px, transparent 1px 28px),
-      repeating-linear-gradient(-45deg, oklch(0.82 0.14 85 / 3%) 0 1px, transparent 1px 28px),
+      radial-gradient(ellipse at 20% -10%, oklch(0.35 0.09 255 / 60%), transparent 55%),
+      radial-gradient(ellipse at 100% 30%, oklch(0.45 0.1 80 / 18%), transparent 50%),
       var(--color-background);
     background-attachment: fixed;
     color: var(--color-foreground);
@@ -229,39 +223,5 @@
 .particle { position: absolute; animation: floaty linear infinite; transform-style: preserve-3d; }
 .crown-3d { display: inline-block; animation: spin3d 5s linear infinite; transform-style: preserve-3d; filter: drop-shadow(0 0 8px oklch(0.82 0.14 85 / 80%)); }
 .live-dot { animation: pulse-live 1.2s ease-in-out infinite; }
-.football-scene { position: relative; width: 150px; height: 140px; margin: 0 auto; }
-.hero-orbit { position: relative; width: 220px; height: 170px; display: grid; place-items: center; perspective: 600px; }
-.orbit-ring { position: absolute; left: 50%; top: 50%; width: 200px; height: 200px; margin: -100px 0 0 -100px; border-radius: 9999px; border: 1px solid oklch(0.82 0.14 85 / 45%); box-shadow: 0 0 14px oklch(0.82 0.14 85 / 25%); transform-style: preserve-3d; pointer-events: none; }
-.orbit-a { animation: orbit-a 9s linear infinite; }
-.orbit-b { width: 176px; height: 176px; margin: -88px 0 0 -88px; border-color: oklch(0.86 0.09 215 / 45%); box-shadow: 0 0 14px oklch(0.86 0.09 215 / 25%); animation: orbit-b 12s linear infinite; }
-.orbit-c { width: 220px; height: 220px; margin: -110px 0 0 -110px; border-style: dashed; border-color: oklch(0.82 0.14 85 / 25%); animation: orbit-c 20s linear infinite; }
-.orbit-ring::after { content: ""; position: absolute; top: -4px; left: 50%; width: 8px; height: 8px; border-radius: 9999px; background: var(--gold-light); box-shadow: 0 0 10px var(--gold); }
-.orbit-b::after { background: var(--diamond-light); box-shadow: 0 0 10px var(--diamond); }
-@keyframes orbit-a { from { transform: rotateX(72deg) rotateZ(0deg); } to { transform: rotateX(72deg) rotateZ(360deg); } }
-@keyframes orbit-b { from { transform: rotateX(72deg) rotateY(28deg) rotateZ(360deg); } to { transform: rotateX(72deg) rotateY(28deg) rotateZ(0deg); } }
-@keyframes orbit-c { from { transform: rotateX(80deg) rotateY(-20deg) rotateZ(0deg); } to { transform: rotateX(80deg) rotateY(-20deg) rotateZ(360deg); } }
-.ornament { display: flex; align-items: center; justify-content: center; gap: 0.75rem; width: min(280px, 80%); }
-.ornament::before, .ornament::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
-.coin-3d { animation: coin-flip 3.2s ease-in-out infinite; filter: drop-shadow(0 0 6px oklch(0.82 0.14 85 / 55%)); }
-.gem-3d { animation: gem-turn 4.5s ease-in-out infinite; filter: drop-shadow(0 0 8px oklch(0.86 0.09 215 / 65%)); }
-.sparkle { animation: sparkle 1.8s ease-in-out infinite; transform-origin: 11px 7px; }
-@keyframes coin-flip { 0%, 100% { transform: rotateY(0deg); } 50% { transform: rotateY(180deg) scaleX(0.9); } }
-@keyframes gem-turn { 0%, 100% { transform: rotateY(-35deg) rotateZ(-6deg); } 50% { transform: rotateY(35deg) rotateZ(6deg); } }
-@keyframes sparkle { 0%, 100% { opacity: 0.2; transform: scale(0.6); } 50% { opacity: 1; transform: scale(1.6); } }
-@media (prefers-reduced-motion: reduce) { .particle, .crown-3d, .live-dot, .text-gold-gradient, .orbit-ring, .coin-3d, .gem-3d, .sparkle { animation: none; } }
-@utility score-medallion {
-  background: radial-gradient(circle at 50% 0%, oklch(0.82 0.14 85 / 22%), transparent 70%), oklch(0.14 0.04 260 / 80%);
-  border: 1px solid oklch(0.82 0.14 85 / 40%);
-  box-shadow: inset 0 0 20px oklch(0.82 0.14 85 / 12%), 0 8px 24px -12px oklch(0.82 0.14 85 / 60%);
-}
-@utility logo-ring {
-  background: radial-gradient(circle, oklch(0.97 0.01 90 / 10%), oklch(0.14 0.04 260 / 70%));
-  border: 1.5px solid oklch(0.82 0.14 85 / 45%);
-  box-shadow: 0 0 18px -6px oklch(0.82 0.14 85 / 60%);
-}
-@utility card-pattern {
-  background-image:
-    radial-gradient(circle at 100% 0%, oklch(0.82 0.14 85 / 10%), transparent 40%),
-    radial-gradient(circle at 0% 100%, oklch(0.9 0.08 220 / 8%), transparent 45%),
-    linear-gradient(160deg, oklch(0.24 0.055 260 / 92%), oklch(0.18 0.045 260 / 92%));
-}
+.football-scene { width: 150px; height: 140px; margin: 0 auto; }
+@media (prefers-reduced-motion: reduce) { .particle, .crown-3d, .live-dot, .text-gold-gradient { animation: none; } }

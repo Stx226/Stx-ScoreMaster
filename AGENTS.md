@@ -13,5 +13,3 @@
 - Keep the analytical Poisson engine independent of decorative 3D rendering; the modal exact score must never be forced to match the 1X2 pick.
 - Lazy-load the decorative React Three Fiber scene behind ClientOnly to preserve server rendering and prediction performance.
 - Never claim simulations or independent AI votes were executed without stored, verifiable execution results.
-- Live matches use `livePredict` (pre-match Poisson rates scaled by minutes remaining, added to the current score) so in-play projections never contradict goals already scored.
-- Pre-match goal rates are fitted to the de-vigged 1X2 and over/under prices (Dixon-Coles adjusted Poisson); team record and last-five form are only the fallback when odds are missing, so the market stays the primary signal.
