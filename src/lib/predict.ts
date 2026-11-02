@@ -15,6 +15,8 @@ export type Prediction = {
   over15: number;
   cover: { score: [number, number]; p: number }[];
   picks: { label: string; p: number }[];
+  /** Most probable score inside the picked 1X2 outcome (shown alongside, never replacing, the modal score). */
+  pickScore: { score: [number, number]; p: number };
 };
 
 export function americanToProb(odds: string | number | undefined | null): number | null {
@@ -157,7 +159,12 @@ export function predict(input: {
   const tier = max >= 0.7 ? "diamond" : max >= 0.58 ? "vip" : "standard";
   over15 /= s; over25 /= s; btts /= s;
   for (const g of grid) g.p /= s;
-  const cover = grid.sort((x, y) => y.p - x.p).slice(0, 3).map((g) => ({ score: g.score, p: g.p }));
+  const sorted = grid.sort((x, y) => y.p - x.p);
+  const inPick = (g: { score: [number, number] }) => (pick === "1" ? g.score[0] > g.score[1] : pick === "2" ? g.score[0] < g.score[1] : g.score[0] === g.score[1]);
+  const ps = sorted.find(inPick) ?? sorted[0]!;
+  const pickScore = { score: ps.score, p: ps.p };
+  const cover = sorted.slice(0, 3).map((g) => ({ score: g.score, p: g.p }));
+  const _unused = grid.sort((x, y) => y.p - x.p).slice(0, 3).map((g) => ({ score: g.score, p: g.p }));
   const picks = [
     { label: "Victoire domicile (1)", p: pHome }, { label: "Match nul (X)", p: pDraw }, { label: "Victoire extérieur (2)", p: pAway },
     { label: "Double chance 1X", p: pHome + pDraw }, { label: "Double chance X2", p: pAway + pDraw }, { label: "Double chance 12", p: pHome + pAway },
