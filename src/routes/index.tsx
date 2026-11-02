@@ -69,12 +69,13 @@ const TIER = { diamond: "💎 Diamant", vip: "👑 VIP", standard: "Standard" } 
 function MatchCard({ m }: { m: Match }) {
   const p = m.prediction;
   const [open, setOpen] = useState(false);
-  const pickLabel = p.pick === "1" ? m.home.name : p.pick === "2" ? m.away.name : "Match nul";
   const tierClass = p.tier === "diamond" ? "card-diamond" : p.tier === "vip" ? "card-vip" : "";
   const live = m.state === "in";
   const gh = Number(m.home.score ?? 0), ga = Number(m.away.score ?? 0);
   const minute = live ? liveMinute(m.clock, m.statusText) : null;
   const proj = live && minute !== null ? livePredict(p.lambdaHome, p.lambdaAway, gh, ga, minute) : null;
+  const pickKey = proj ? (proj.pHome >= proj.pDraw && proj.pHome >= proj.pAway ? "1" : proj.pAway >= proj.pDraw ? "2" : "X") : p.pick;
+  const pickLabel = pickKey === "1" ? m.home.name : pickKey === "2" ? m.away.name : "Match nul";
   const hit = m.state === "post" && m.home.score !== null && m.away.score !== null && gh === p.exactScore[0] && ga === p.exactScore[1];
   const [srcLabel, srcClass] = SOURCE[m.source];
   const smart = m.movement && Math.max(m.movement.home, m.movement.away) >= 0.03 ? (m.movement.home > m.movement.away ? { team: m.home.name, v: m.movement.home } : { team: m.away.name, v: m.movement.away }) : null;
