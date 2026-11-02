@@ -239,8 +239,12 @@ function Index() {
         </nav>
 
         <section className="py-4 text-center">
-          <ClientOnly><Suspense fallback={<div className="football-scene" />}><FootballScene /></Suspense></ClientOnly>
+          <div className="hero-orbit mx-auto" aria-hidden>
+            <span className="orbit-ring orbit-a" /><span className="orbit-ring orbit-b" /><span className="orbit-ring orbit-c" />
+            <ClientOnly><Suspense fallback={<div className="football-scene" />}><FootballScene /></Suspense></ClientOnly>
+          </div>
           <h1 className="font-display text-3xl font-extrabold md:text-5xl"><span className="text-gold-gradient">STX ScoreMaster</span></h1>
+          <div className="ornament mx-auto mt-2" aria-hidden><span className="crown-3d text-base">👑</span></div>
           <p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground">Matchs réels · heure GMT (Ouagadougou)</p>
         </section>
 
