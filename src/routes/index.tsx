@@ -63,6 +63,7 @@ function Move({ v }: { v: number }) {
   return <span className={v > 0 ? "text-up" : "text-down"}>{v > 0 ? "▲" : "▼"} {Math.abs(v * 100).toFixed(1)}</span>;
 }
 
+const fmtRecord = (r: string | null) => { const [w, l, d] = (r ?? "").split("-"); return w && l && d ? `${w}V ${d}N ${l}D` : null; };
 const SOURCE = { odds: ["Cotes du marché", "text-up"], form: ["Forme des équipes", "text-gold"], base: ["Données limitées", "text-down"] } as const;
 const TIER = { diamond: "💎 Diamant", vip: "👑 VIP", standard: "Standard" } as const;
 
@@ -97,13 +98,13 @@ function MatchCard({ m }: { m: Match }) {
       <div className="mt-1 text-[11px] capitalize text-muted-foreground">{fmtDay(m.date.slice(0, 10), { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</div>
 
       <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-start gap-2">
-        <div className="flex flex-col items-center gap-1.5 text-center"><Logo src={m.home.logo} name={m.home.name} /><span className="line-clamp-2 text-sm font-semibold leading-tight">{m.home.name}</span>{m.home.record && <span className="font-mono text-[10px] text-muted-foreground">{m.home.record}</span>}</div>
+        <div className="flex flex-col items-center gap-1.5 text-center"><Logo src={m.home.logo} name={m.home.name} /><span className="line-clamp-2 text-sm font-semibold leading-tight">{m.home.name}</span>{fmtRecord(m.home.record) && <span className="font-mono text-[10px] text-muted-foreground">{fmtRecord(m.home.record)}</span>}</div>
         <div className="score-medallion min-w-[7.5rem] rounded-2xl px-3 py-2 text-center">
           <div className="text-[9px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Score exact</div>
           <div className="font-mono text-4xl font-extrabold leading-none text-gold-gradient">{p.exactScore[0]}<span className="mx-1 text-2xl">-</span>{p.exactScore[1]}</div>
           <div className="mt-1 font-mono text-[10px] text-muted-foreground">proba {pct(p.exactScoreProb)}</div>
         </div>
-        <div className="flex flex-col items-center gap-1.5 text-center"><Logo src={m.away.logo} name={m.away.name} /><span className="line-clamp-2 text-sm font-semibold leading-tight">{m.away.name}</span>{m.away.record && <span className="font-mono text-[10px] text-muted-foreground">{m.away.record}</span>}</div>
+        <div className="flex flex-col items-center gap-1.5 text-center"><Logo src={m.away.logo} name={m.away.name} /><span className="line-clamp-2 text-sm font-semibold leading-tight">{m.away.name}</span>{fmtRecord(m.away.record) && <span className="font-mono text-[10px] text-muted-foreground">{fmtRecord(m.away.record)}</span>}</div>
       </div>
 
       {m.state !== "pre" && (
@@ -124,7 +125,8 @@ function MatchCard({ m }: { m: Match }) {
         <div className="mt-1 flex justify-between font-mono text-[11px] text-muted-foreground"><span>1 · {pct(proj?.pHome ?? p.pHome)}</span><span>X · {pct(proj?.pDraw ?? p.pDraw)}</span><span>2 · {pct(proj?.pAway ?? p.pAway)}</span></div>
       </div>
 
-      <ul className="mt-3 space-y-1.5">
+      {m.state !== "pre" && <div className="mt-3 text-[10px] uppercase tracking-widest text-muted-foreground">Pronostics d'avant-match</div>}
+      <ul className="mt-2 space-y-1.5">
         {p.picks.slice(0, 3).map((k, i) => (
           <li key={k.label} className="text-xs">
             <div className="flex items-center justify-between"><span className={i === 0 ? "font-bold" : ""}>{i === 0 ? "👑 " : ""}{k.label}</span><span className="font-mono font-bold text-gold">{pct(k.p)}</span></div>
