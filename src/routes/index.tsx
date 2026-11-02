@@ -2,6 +2,7 @@ import { ClientOnly, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { getMatches, type Match } from "@/lib/matches.functions";
+import { liveMinute, livePredict } from "@/lib/predict";
 
 import { Button } from "@/components/ui/button";
 const FootballScene = lazy(() => import("@/components/FootballScene"));
@@ -48,8 +49,13 @@ function Particles() {
 
 function Logo({ src, name }: { src: string | null; name: string }) {
   const [err, setErr] = useState(false);
-  if (!src || err) return <div className="grid size-12 place-items-center rounded-full bg-muted font-display text-sm text-gold">{name.slice(0, 2).toUpperCase()}</div>;
-  return <img src={src} alt={name} loading="lazy" onError={() => setErr(true)} className="size-12 object-contain drop-shadow-lg" />;
+  return (
+    <div className="logo-ring grid size-16 place-items-center rounded-full">
+      {!src || err
+        ? <span className="font-display text-sm text-gold">{name.slice(0, 2).toUpperCase()}</span>
+        : <img src={src} alt={name} loading="lazy" onError={() => setErr(true)} className="size-11 object-contain drop-shadow-lg" />}
+    </div>
+  );
 }
 
 function Move({ v }: { v: number }) {
@@ -57,66 +63,99 @@ function Move({ v }: { v: number }) {
   return <span className={v > 0 ? "text-up" : "text-down"}>{v > 0 ? "▲" : "▼"} {Math.abs(v * 100).toFixed(1)}</span>;
 }
 
+const SOURCE = { odds: ["Cotes du marché", "text-up"], form: ["Forme des équipes", "text-gold"], base: ["Données limitées", "text-down"] } as const;
+const TIER = { diamond: "💎 Diamant", vip: "👑 VIP", standard: "Standard" } as const;
+
 function MatchCard({ m }: { m: Match }) {
   const p = m.prediction;
   const [open, setOpen] = useState(false);
   const pickLabel = p.pick === "1" ? m.home.name : p.pick === "2" ? m.away.name : "Match nul";
   const tierClass = p.tier === "diamond" ? "card-diamond" : p.tier === "vip" ? "card-vip" : "";
   const live = m.state === "in";
-  const actual = m.state !== "pre" ? `${m.home.score ?? 0} - ${m.away.score ?? 0}` : null;
-  const hit = m.state === "post" && m.home.score !== null && m.away.score !== null && Number(m.home.score) === p.exactScore[0] && Number(m.away.score) === p.exactScore[1];
+  const gh = Number(m.home.score ?? 0), ga = Number(m.away.score ?? 0);
+  const minute = live ? liveMinute(m.clock, m.statusText) : null;
+  const proj = live && minute !== null ? livePredict(p.lambdaHome, p.lambdaAway, gh, ga, minute) : null;
+  const hit = m.state === "post" && m.home.score !== null && m.away.score !== null && gh === p.exactScore[0] && ga === p.exactScore[1];
+  const [srcLabel, srcClass] = SOURCE[m.source];
+  const smart = m.movement && Math.max(m.movement.home, m.movement.away) >= 0.03 ? (m.movement.home > m.movement.away ? { team: m.home.name, v: m.movement.home } : { team: m.away.name, v: m.movement.away }) : null;
   return (
-    <article className={`card-lux ${tierClass} relative rounded-lg p-4 pt-5`}>
+    <article className={`card-lux card-pattern ${tierClass} relative rounded-2xl p-4 pt-5`}>
       {p.tier !== "standard" && (
         <div className="absolute -top-4 left-1/2 -translate-x-1/2 text-2xl"><span className="crown-3d">{p.tier === "diamond" ? "💎" : "👑"}</span></div>
       )}
-      <header className="mb-3 flex items-center justify-between gap-2 text-xs">
-        <span className="min-w-0 flex-1 text-muted-foreground">{m.league}</span>
+      <header className="flex items-center justify-between gap-2 text-[11px]">
+        <span className="min-w-0 flex-1 truncate font-semibold uppercase tracking-wide text-muted-foreground">{m.league}</span>
         {live ? (
-          <span className="flex items-center gap-1 rounded-full bg-live/20 px-2 py-0.5 font-mono font-bold text-live"><span className="live-dot size-2 rounded-full bg-live" />{m.clock}</span>
+          <span className="flex shrink-0 items-center gap-1 rounded-full bg-live/20 px-2 py-0.5 font-mono font-bold text-live"><span className="live-dot size-2 rounded-full bg-live" />{m.clock || "Direct"}</span>
         ) : m.state === "post" ? (
-          <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">Terminé</span>
+          <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-muted-foreground">Terminé</span>
         ) : (
-          <span className="font-mono text-gold">{fmtTime(m.date)} GMT</span>
+          <span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 font-mono font-bold text-gold">{fmtTime(m.date)} GMT</span>
         )}
       </header>
-      <div className="mb-2 text-center text-[11px] text-muted-foreground">{fmtDay(m.date.slice(0, 10), { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</div>
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-        <div className="flex flex-col items-center gap-1 text-center"><Logo src={m.home.logo} name={m.home.name} /><span className="line-clamp-2 text-sm font-semibold">{m.home.name}</span></div>
-        <div className="text-center">
-          <div className="text-[10px] uppercase tracking-widest text-muted-foreground">Score estimé</div>
-          <div className="font-mono text-4xl font-extrabold text-gold-gradient">{p.exactScore[0]} - {p.exactScore[1]}</div>
-          {actual && <div className={`mt-1 font-mono text-sm ${live ? "text-live" : hit ? "text-up" : "text-muted-foreground"}`}>{live ? "Direct " : "Final "}{actual}{hit && " ✓"}</div>}
+      <div className="mt-1 text-[11px] capitalize text-muted-foreground">{fmtDay(m.date.slice(0, 10), { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</div>
+
+      <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-start gap-2">
+        <div className="flex flex-col items-center gap-1.5 text-center"><Logo src={m.home.logo} name={m.home.name} /><span className="line-clamp-2 text-sm font-semibold leading-tight">{m.home.name}</span>{m.home.record && <span className="font-mono text-[10px] text-muted-foreground">{m.home.record}</span>}</div>
+        <div className="score-medallion min-w-[7.5rem] rounded-2xl px-3 py-2 text-center">
+          <div className="text-[9px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Score exact</div>
+          <div className="font-mono text-4xl font-extrabold leading-none text-gold-gradient">{p.exactScore[0]}<span className="mx-1 text-2xl">-</span>{p.exactScore[1]}</div>
+          <div className="mt-1 font-mono text-[10px] text-muted-foreground">proba {pct(p.exactScoreProb)}</div>
         </div>
-        <div className="flex flex-col items-center gap-1 text-center"><Logo src={m.away.logo} name={m.away.name} /><span className="line-clamp-2 text-sm font-semibold">{m.away.name}</span></div>
+        <div className="flex flex-col items-center gap-1.5 text-center"><Logo src={m.away.logo} name={m.away.name} /><span className="line-clamp-2 text-sm font-semibold leading-tight">{m.away.name}</span>{m.away.record && <span className="font-mono text-[10px] text-muted-foreground">{m.away.record}</span>}</div>
       </div>
-      <div className="mt-4 flex items-center justify-between rounded-xl bg-muted/60 px-3 py-2 text-sm">
-        <span>Pronostic : <b className="text-gold">{pickLabel}</b></span>
-        <span className="font-mono font-bold">{pct(p.confidence)}</span>
-      </div>
-      <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-muted">
-        <div className="bg-gold" style={{ width: pct(p.pHome) }} /><div className="bg-muted-foreground/50" style={{ width: pct(p.pDraw) }} /><div className="bg-diamond" style={{ width: pct(p.pAway) }} />
-      </div>
-      <div className="mt-1 flex justify-between font-mono text-[11px] text-muted-foreground"><span>1 {pct(p.pHome)}</span><span>X {pct(p.pDraw)}</span><span>2 {pct(p.pAway)}</span></div>
-      <div className="mt-3 space-y-1">
-        {p.picks.slice(0, 3).map((k, i) => (
-          <div key={k.label} className="flex items-center justify-between text-xs"><span>{i === 0 ? "👑 " : "• "}{k.label}</span><span className="font-mono font-bold text-gold">{pct(k.p)}</span></div>
-        ))}
-      </div>
-      <div className="mt-2 flex flex-wrap gap-1 text-[11px]"><span className="text-muted-foreground">Couverture :</span>{p.cover.map((c) => <span key={c.score.join()} className="rounded bg-muted px-1.5 font-mono">{c.score[0]}-{c.score[1]} · {pct(c.p)}</span>)}</div>
-      {m.movement && Math.max(m.movement.home, m.movement.away) >= 0.03 && (
-        <div className="mt-2 rounded-lg bg-diamond/15 px-2 py-1 text-[11px]">↘ Cote en baisse pour <b>{m.movement.home > m.movement.away ? m.home.name : m.away.name}</b> (cote en baisse)</div>
+
+      {m.state !== "pre" && (
+        <div className={`mt-3 flex items-center justify-between rounded-xl px-3 py-2 text-xs ${live ? "bg-live/10" : hit ? "bg-up/10" : "bg-muted/50"}`}>
+          <span>{live ? "Score actuel" : "Score final"} <b className={`font-mono text-sm ${live ? "text-live" : hit ? "text-up" : ""}`}>{gh} - {ga}</b>{hit && <b className="text-up"> ✓ exact</b>}</span>
+          {proj && <span>Final projeté <b className="font-mono text-sm text-gold">{proj.exactScore[0]}-{proj.exactScore[1]}</b> <span className="text-muted-foreground">({pct(proj.exactScoreProb)})</span></span>}
+        </div>
       )}
-      <Button variant="ghost" onClick={() => setOpen(!open)} aria-expanded={open} className="mt-3 w-full text-xs text-muted-foreground hover:text-gold">{open ? "Masquer l'analyse ▲" : "Voir l'analyse ▼"}</Button>
+
+      <div className="mt-3 rounded-xl bg-muted/60 p-3">
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <span className="min-w-0 truncate">Pronostic <b className="text-gold">{pickLabel}</b></span>
+          <span className="shrink-0 font-mono text-lg font-extrabold">{pct(proj ? Math.max(proj.pHome, proj.pDraw, proj.pAway) : p.confidence)}</span>
+        </div>
+        <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-background/60">
+          <div className="bg-gold" style={{ width: pct(proj?.pHome ?? p.pHome) }} /><div className="bg-muted-foreground/50" style={{ width: pct(proj?.pDraw ?? p.pDraw) }} /><div className="bg-diamond" style={{ width: pct(proj?.pAway ?? p.pAway) }} />
+        </div>
+        <div className="mt-1 flex justify-between font-mono text-[11px] text-muted-foreground"><span>1 · {pct(proj?.pHome ?? p.pHome)}</span><span>X · {pct(proj?.pDraw ?? p.pDraw)}</span><span>2 · {pct(proj?.pAway ?? p.pAway)}</span></div>
+      </div>
+
+      <ul className="mt-3 space-y-1.5">
+        {p.picks.slice(0, 3).map((k, i) => (
+          <li key={k.label} className="text-xs">
+            <div className="flex items-center justify-between"><span className={i === 0 ? "font-bold" : ""}>{i === 0 ? "👑 " : ""}{k.label}</span><span className="font-mono font-bold text-gold">{pct(k.p)}</span></div>
+            <div className="mt-0.5 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full btn-gold" style={{ width: pct(k.p) }} /></div>
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-3 flex flex-wrap items-center gap-1 text-[11px]">
+        <span className="text-muted-foreground">Couverture</span>
+        {(proj?.cover ?? p.cover).map((c, i) => <span key={c.score.join()} className={`rounded-md px-1.5 py-0.5 font-mono ${i === 0 ? "bg-gold/20 text-gold" : "bg-muted"}`}>{c.score[0]}-{c.score[1]} · {pct(c.p)}</span>)}
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px]">
+        <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">Base : <b className={srcClass}>{srcLabel}</b></span>
+        <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">Niveau : <b className="text-foreground">{TIER[p.tier]}</b></span>
+        {smart && <span className="rounded-full bg-diamond/15 px-2 py-0.5">💰 Argent du marché : <b>{smart.team}</b> <span className="text-up">+{(smart.v * 100).toFixed(1)} pts</span></span>}
+      </div>
+
+      <Button variant="ghost" onClick={() => setOpen(!open)} aria-expanded={open} className="mt-2 w-full text-xs text-muted-foreground hover:text-gold">{open ? "Masquer l'analyse ▲" : "Voir l'analyse ▼"}</Button>
       {open && (
-        <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+        <div className="grid grid-cols-2 gap-2 text-xs">
           <Stat k="Buts attendus" v={`${p.lambdaHome.toFixed(2)} – ${p.lambdaAway.toFixed(2)}`} />
           <Stat k="Proba score exact" v={pct(p.exactScoreProb)} />
+          <Stat k="Plus de 1.5 buts" v={pct(p.over15)} />
           <Stat k="Plus de 2.5 buts" v={pct(p.over25)} />
           <Stat k="Les 2 marquent" v={pct(p.btts)} />
+          <Stat k="Double chance 1X / X2" v={`${pct(p.pHome + p.pDraw)} / ${pct(p.pAway + p.pDraw)}`} />
           {m.movement && <div className="col-span-2 rounded-lg bg-muted/50 p-2"><div className="text-muted-foreground">Mouvement des cotes (ouverture → actuel)</div><div className="mt-1 flex justify-between font-mono">
             <span>{m.home.short} <Move v={m.movement.home} /></span><span>{m.away.short} <Move v={m.movement.away} /></span></div></div>}
-          {!m.hasOdds && <div className="col-span-2 text-muted-foreground">Cotes indisponibles : estimation indicative, données limitées.</div>}
+          <div className="col-span-2 text-muted-foreground">Calcul exact de Poisson sur toutes les combinaisons de 0 à 40 buts par équipe{proj ? ", recalculé en direct selon la minute et le score" : ""}.</div>
+          {m.source !== "odds" && <div className="col-span-2 text-down">Cotes indisponibles : estimation indicative.</div>}
           {m.venue && <div className="col-span-2 text-muted-foreground">🏟 {m.venue}</div>}
         </div>
       )}
