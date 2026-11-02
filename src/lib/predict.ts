@@ -164,7 +164,6 @@ export function predict(input: {
   const ps = sorted.find(inPick) ?? sorted[0]!;
   const pickScore = { score: ps.score, p: ps.p };
   const cover = sorted.slice(0, 3).map((g) => ({ score: g.score, p: g.p }));
-  const _unused = grid.sort((x, y) => y.p - x.p).slice(0, 3).map((g) => ({ score: g.score, p: g.p }));
   const picks = [
     { label: "Victoire domicile (1)", p: pHome }, { label: "Match nul (X)", p: pDraw }, { label: "Victoire extérieur (2)", p: pAway },
     { label: "Double chance 1X", p: pHome + pDraw }, { label: "Double chance X2", p: pAway + pDraw }, { label: "Double chance 12", p: pHome + pAway },
@@ -172,7 +171,7 @@ export function predict(input: {
     { label: "Plus de 2.5 buts", p: over25 }, { label: "Moins de 2.5 buts", p: 1 - over25 },
     { label: "Les 2 équipes marquent", p: btts }, { label: "Au moins une équipe ne marque pas", p: 1 - btts },
   ].filter((x) => x.p >= 0.5).sort((x, y) => y.p - x.p).slice(0, 5);
-  return { lambdaHome, lambdaAway, pHome, pDraw, pAway, exactScore: exact, exactScoreProb, pick, confidence: max, over25, over15, btts, tier, cover, picks };
+  return { lambdaHome, lambdaAway, pHome, pDraw, pAway, exactScore: exact, exactScoreProb, pick, confidence: max, over25, over15, btts, tier, cover, picks, pickScore };
 }
 
 export type LiveProjection = { exactScore: [number, number]; exactScoreProb: number; pHome: number; pDraw: number; pAway: number; cover: { score: [number, number]; p: number }[] };

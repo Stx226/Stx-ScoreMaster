@@ -65,3 +65,9 @@ it("a high-scoring market moves a clear favourite away from 1-0", () => {
   expect(p.exactScore[0] + p.exactScore[1]).toBeGreaterThanOrEqual(3);
 });
 it("reads last-five form", () => { expect(formStrength("WWDLW")).toBeCloseTo(10 / 15); });
+it("score within the pick matches the pick outcome", () => {
+  const p = predict({ homeProb: americanToProb("-150"), drawProb: americanToProb("+260"), awayProb: americanToProb("+400") });
+  expect(p.pick).toBe("1");
+  expect(p.pickScore.score[0]).toBeGreaterThan(p.pickScore.score[1]);
+  expect(p.pickScore.p).toBeLessThanOrEqual(p.exactScoreProb);
+});
