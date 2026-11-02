@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { predict, americanToProb, recordStrength, livePredict, liveMinute } from "./predict";
+import { predict, americanToProb, recordStrength, livePredict, liveMinute, totalFromOverUnder, formStrength } from "./predict";
 
 describe("predict", () => {
   it("converts american odds", () => {
@@ -48,3 +48,26 @@ it("live projection never predicts fewer goals than already scored", () => {
   expect(l.pHome + l.pDraw + l.pAway).toBeCloseTo(1, 10);
 });
 it("parses live minutes", () => { expect(liveMinute("67'", "")).toBe(67); expect(liveMinute("45'+2'", "")).toBe(45); expect(liveMinute("", "HT")).toBe(45); });
+it("over 2.5 priced as favourite means more than 2.5 expected goals", () => {
+  expect(totalFromOverUnder(2.5, 0.57)).toBeGreaterThan(2.5);
+  expect(totalFromOverUnder(2.5, 0.4)).toBeLessThan(2.5);
+});
+it("fitted rates reproduce the market 1X2 within 2 points", () => {
+  const h = americanToProb("-200")!, d = americanToProb("+320")!, a = americanToProb("+550")!, s = h + d + a;
+  const p = predict({ homeProb: h, drawProb: d, awayProb: a, ouLine: 2.5, overProb: americanToProb("-160"), underProb: americanToProb("+130") });
+  expect(Math.abs(p.pHome - h / s)).toBeLessThan(0.02);
+  expect(Math.abs(p.pDraw - d / s)).toBeLessThan(0.02);
+  expect(p.lambdaHome + p.lambdaAway).toBeGreaterThan(2.7);
+});
+it("a high-scoring market moves a clear favourite away from 1-0", () => {
+  const p = predict({ homeProb: americanToProb("-300"), drawProb: americanToProb("+450"), awayProb: americanToProb("+800"), ouLine: 3.5, overProb: americanToProb("-150"), underProb: americanToProb("+120") });
+  expect(p.exactScore).not.toEqual([1, 0]);
+  expect(p.exactScore[0] + p.exactScore[1]).toBeGreaterThanOrEqual(3);
+});
+it("reads last-five form", () => { expect(formStrength("WWDLW")).toBeCloseTo(10 / 15); });
+it("score within the pick matches the pick outcome", () => {
+  const p = predict({ homeProb: americanToProb("-150"), drawProb: americanToProb("+260"), awayProb: americanToProb("+400") });
+  expect(p.pick).toBe("1");
+  expect(p.pickScore.score[0]).toBeGreaterThan(p.pickScore.score[1]);
+  expect(p.pickScore.p).toBeLessThanOrEqual(p.exactScoreProb);
+});
