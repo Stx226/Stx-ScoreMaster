@@ -224,3 +224,12 @@ export function competitionName(uid?: string): string {
   const id = uid?.match(/~l:(\d+)/)?.[1];
   return id ? names[id] ?? "Compétition non identifiée" : "Compétition non identifiée";
 }
+
+// US college soccer (NCAA, men and women) is not offered by the bookmakers the
+// users bet with, so it is removed from the site entirely.
+const EXCLUDED_IDS = new Set(["5487", "5499"]);
+export function isExcludedCompetition(uid?: string, seasonSlug?: string, leagueSlug?: string): boolean {
+  const id = uid?.match(/~l:(\d+)/)?.[1];
+  if (id && EXCLUDED_IDS.has(id)) return true;
+  return /ncaa|college/i.test(`${seasonSlug ?? ""} ${leagueSlug ?? ""}`);
+}
