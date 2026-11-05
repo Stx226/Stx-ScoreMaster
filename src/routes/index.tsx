@@ -102,7 +102,16 @@ function LiveSection({ m }: { m: Match }) {
         <span>Plus de but : <b className="font-mono">{pct(pr.nextGoal.none)}</b></span>
         <span>Plus de 2.5 (final) : <b className="font-mono">{pct(pr.over25)}</b></span>
       </div>
-      <div className="mt-2 flex flex-wrap gap-1 text-[11px]"><span className="text-muted-foreground">Fins probables :</span>{pr.cover.map((c) => <span key={c.score.join()} className="rounded bg-muted px-1.5 font-mono">{c.score[0]}-{c.score[1]} · {pct(c.p)}</span>)}</div>
+      <div className="mt-2 grid grid-cols-3 gap-1 text-center">
+        <Stat k="1X" v={pct(pr.pHome + pr.pDraw)} /><Stat k="X2" v={pct(pr.pAway + pr.pDraw)} /><Stat k="12" v={pct(pr.pHome + pr.pAway)} />
+      </div>
+      <div className="mt-1 flex justify-between"><span>Les 2 marquent : <b className="font-mono">Oui {pct(pr.btts)}</b></span><span className="font-mono">Non {pct(1 - pr.btts)}</span></div>
+      <div className="mt-1 flex flex-wrap gap-1 text-[11px]"><span className="text-muted-foreground">Total de buts final :</span>{pr.totalGoals.map((t) => <span key={t.goals} className="rounded bg-muted px-1.5 font-mono">{t.goals} but{t.goals > 1 ? "s" : ""} · {pct(t.p)}</span>)}</div>
+      {pr.picks.length > 0 && <div className="mt-2 space-y-1 rounded-lg bg-muted/50 p-2">
+        <div className="font-bold text-gold">👑 Paris les plus solides en direct</div>
+        {pr.picks.map((k) => <div key={k.label} className="flex justify-between"><span>{k.label}</span><b className="font-mono text-gold">{pct(k.p)}</b></div>)}
+      </div>}
+      <div className="mt-2 flex flex-wrap gap-1 text-[11px]"><span className="text-muted-foreground">Scores exacts finaux :</span>{pr.cover.map((c) => <span key={c.score.join()} className="rounded bg-muted px-1.5 font-mono">{c.score[0]}-{c.score[1]} · {pct(c.p)}</span>)}</div>
     </div>
   );
 }

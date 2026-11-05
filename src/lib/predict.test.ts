@@ -62,3 +62,15 @@ describe("live projection", () => {
     expect(parseMinute("", "HT")).toBe(45);
   });
 });
+describe("live picks", () => {
+  it("includes double chance, BTTS and goal lines sorted, all >= 60%", () => {
+    const pr = projectLive(predict({}), 1, 0, 60);
+    expect(pr.picks.every((k) => k.p >= 0.6)).toBe(true);
+    for (let i = 1; i < pr.picks.length; i++) expect(pr.picks[i - 1]!.p).toBeGreaterThanOrEqual(pr.picks[i]!.p);
+    expect(pr.picks.some((k) => k.label === "Double chance 1X")).toBe(true);
+    expect(pr.totalGoals.reduce((a, t) => a + t.p, 0)).toBeLessThanOrEqual(1 + 1e-9);
+  });
+  it("a goal already scored by both makes BTTS certain", () => {
+    expect(projectLive(predict({}), 1, 1, 50).btts).toBeCloseTo(1, 10);
+  });
+});
