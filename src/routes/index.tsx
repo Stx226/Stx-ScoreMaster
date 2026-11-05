@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { getMatches, type Match } from "@/lib/matches.functions";
 
 import { Button } from "@/components/ui/button";
+import { parseMinute, projectLive, type Prediction } from "@/lib/predict";
 const FootballScene = lazy(() => import("@/components/FootballScene"));
 
 export const Route = createFileRoute("/")({
@@ -20,6 +21,7 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
+const EMPTY: Match[] = [];
 const WHATSAPP = "https://wa.me/22674823324";
 const todayUTC = () => new Date().toISOString().slice(0, 10);
 const addDays = (d: string, n: number) => new Date(new Date(d + "T00:00:00Z").getTime() + n * 86400000).toISOString().slice(0, 10);
@@ -57,6 +59,54 @@ function Move({ v }: { v: number }) {
   return <span className={v > 0 ? "text-up" : "text-down"}>{v > 0 ? "▲" : "▼"} {Math.abs(v * 100).toFixed(1)}</span>;
 }
 
+// Pre-match predictions are frozen at kickoff: the last pre-match version is kept
+// and never replaced while the match is live or finished.
+const LOCK_KEY = "stx-locked-predictions-v1";
+type Locked = Record<string, { p: Prediction; at: string; locked: boolean }>;
+function useLockedPredictions(raw: Match[]) {
+  const [store, setStore] = useState<Locked>({});
+  useEffect(() => { try { setStore(JSON.parse(localStorage.getItem(LOCK_KEY) || "{}")); } catch { setStore({}); } }, []);
+  useEffect(() => {
+    if (!raw.length) return;
+    setStore((prev) => {
+      let changed = false;
+      const next: Locked = { ...prev };
+      for (const m of raw) {
+        const cur = next[m.id];
+        if (m.state === "pre") {
+          if (!cur || JSON.stringify(cur.p) !== JSON.stringify(m.prediction)) { next[m.id] = { p: m.prediction, at: m.date, locked: false }; changed = true; }
+        } else if (!cur) { next[m.id] = { p: m.prediction, at: m.date, locked: true }; changed = true; }
+        else if (!cur.locked) { next[m.id] = { ...cur, locked: true }; changed = true; }
+      }
+      const limit = Date.now() - 12 * 86400000;
+      for (const [id, v] of Object.entries(next)) if (new Date(v.at).getTime() < limit) { delete next[id]; changed = true; }
+      if (!changed) return prev;
+      try { localStorage.setItem(LOCK_KEY, JSON.stringify(next)); } catch { /* stockage plein */ }
+      return next;
+    });
+  }, [raw]);
+  return useMemo(() => raw.map((m) => (m.state !== "pre" && store[m.id] ? { ...m, prediction: store[m.id]!.p } : m)), [raw, store]);
+}
+
+function LiveSection({ m }: { m: Match }) {
+  const minute = parseMinute(m.clock, m.statusText);
+  const pr = projectLive(m.prediction, Number(m.home.score ?? 0), Number(m.away.score ?? 0), minute);
+  return (
+    <div className="mt-3 rounded-xl border border-live/40 bg-live/10 p-3 text-xs">
+      <div className="mb-2 flex items-center justify-between font-bold uppercase tracking-wider text-live"><span className="flex items-center gap-1"><span className="live-dot size-2 rounded-full bg-live" />Projection en direct</span><span className="font-mono">{minute}'</span></div>
+      <div className="flex items-center justify-between"><span className="text-muted-foreground">Score final projeté</span><span className="font-mono text-lg font-extrabold">{pr.finalScore[0]} - {pr.finalScore[1]} <span className="text-xs font-normal text-muted-foreground">{pct(pr.finalScoreProb)}</span></span></div>
+      <div className="mt-1 flex justify-between font-mono text-[11px]"><span>1 {pct(pr.pHome)}</span><span>X {pct(pr.pDraw)}</span><span>2 {pct(pr.pAway)}</span></div>
+      <div className="mt-2 grid grid-cols-2 gap-1">
+        <span>Prochain but {m.home.short || m.home.name} : <b className="font-mono">{pct(pr.nextGoal.home)}</b></span>
+        <span>Prochain but {m.away.short || m.away.name} : <b className="font-mono">{pct(pr.nextGoal.away)}</b></span>
+        <span>Plus de but : <b className="font-mono">{pct(pr.nextGoal.none)}</b></span>
+        <span>Plus de 2.5 (final) : <b className="font-mono">{pct(pr.over25)}</b></span>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-1 text-[11px]"><span className="text-muted-foreground">Fins probables :</span>{pr.cover.map((c) => <span key={c.score.join()} className="rounded bg-muted px-1.5 font-mono">{c.score[0]}-{c.score[1]} · {pct(c.p)}</span>)}</div>
+    </div>
+  );
+}
+
 function MatchCard({ m }: { m: Match }) {
   const p = m.prediction;
   const [open, setOpen] = useState(false);
@@ -84,12 +134,13 @@ function MatchCard({ m }: { m: Match }) {
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
         <div className="flex flex-col items-center gap-1 text-center"><Logo src={m.home.logo} name={m.home.name} /><span className="line-clamp-2 text-sm font-semibold">{m.home.name}</span></div>
         <div className="text-center">
-          <div className="text-[10px] uppercase tracking-widest text-muted-foreground">Score estimé</div>
+          <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{m.state === "pre" ? "Score estimé" : "🔒 Pronostic d'avant-match"}</div>
           <div className="font-mono text-4xl font-extrabold text-gold-gradient">{p.exactScore[0]} - {p.exactScore[1]}</div>
           {actual && <div className={`mt-1 font-mono text-sm ${live ? "text-live" : hit ? "text-up" : "text-muted-foreground"}`}>{live ? "Direct " : "Final "}{actual}{hit && " ✓"}</div>}
         </div>
         <div className="flex flex-col items-center gap-1 text-center"><Logo src={m.away.logo} name={m.away.name} /><span className="line-clamp-2 text-sm font-semibold">{m.away.name}</span></div>
       </div>
+      {live && <LiveSection m={m} />}
       <div className="mt-4 flex items-center justify-between rounded-xl bg-muted/60 px-3 py-2 text-sm">
         <span>Pronostic : <b className="text-gold">{pickLabel}</b></span>
         <span className="font-mono font-bold">{pct(p.confidence)}</span>
@@ -142,7 +193,7 @@ function Index() {
     retryDelay: (n) => Math.min(1000 * 2 ** n, 15000),
   });
 
-  const all = q.data?.matches ?? [];
+  const all = useLockedPredictions(q.data?.matches ?? EMPTY);
   const history = all.filter((m) => m.state === "post");
   const matches = all.filter((m) => m.state !== "post");
   const live = matches.filter((m) => m.state === "in");
