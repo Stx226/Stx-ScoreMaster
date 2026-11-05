@@ -113,6 +113,8 @@ export type LiveProjection = {
   over25: number;
   btts: number;
   nextGoal: { home: number; away: number; none: number };
+  totalGoals: { goals: number; p: number }[];
+  picks: { label: string; p: number }[];
 };
 
 /** Reads an ESPN soccer clock ("67'", "45'+2'", "HT") into elapsed minutes. */
@@ -139,6 +141,7 @@ export function projectLive(
   const lh = base.lambdaHome * left;
   const la = base.lambdaAway * left;
   let pHome = 0, pDraw = 0, pAway = 0, over25 = 0, btts = 0, s = 0;
+  const totals = new Map<number, number>();
   const grid: { score: [number, number]; p: number }[] = [];
   for (let i = 0; i <= 15; i++) for (let j = 0; j <= 15; j++) {
     const p = poisson(i, lh) * poisson(j, la);
@@ -147,17 +150,30 @@ export function projectLive(
     if (fh > fa) pHome += p; else if (fh === fa) pDraw += p; else pAway += p;
     if (fh + fa > 2) over25 += p;
     if (fh > 0 && fa > 0) btts += p;
+    totals.set(fh + fa, (totals.get(fh + fa) ?? 0) + p);
     grid.push({ score: [fh, fa], p });
   }
   for (const g of grid) g.p /= s;
   const cover = grid.sort((x, y) => y.p - x.p).slice(0, 3);
+  const totalGoals = [...totals.entries()].map(([goals, p]) => ({ goals, p: p / s })).sort((x, y) => y.p - x.p).slice(0, 3);
+  const cdf = (n: number) => [...totals.entries()].filter(([g]) => g > n).reduce((a, [, p]) => a + p, 0) / s;
+  const h = pHome / s, d = pDraw / s, a = pAway / s, bt = btts / s;
+  const picks = [
+    { label: "Victoire domicile (1)", p: h }, { label: "Match nul (X)", p: d }, { label: "Victoire extérieur (2)", p: a },
+    { label: "Double chance 1X", p: h + d }, { label: "Double chance X2", p: a + d }, { label: "Double chance 12", p: h + a },
+    { label: "Les 2 équipes marquent : Oui", p: bt }, { label: "Les 2 équipes marquent : Non", p: 1 - bt },
+    ...[0.5, 1.5, 2.5, 3.5, 4.5].flatMap((n) => {
+      const o = cdf(n);
+      return [{ label: `Plus de ${n} buts`, p: o }, { label: `Moins de ${n} buts`, p: 1 - o }];
+    }),
+  ].filter((x) => x.p >= 0.6 && x.p < 0.995).sort((x, y) => y.p - x.p).slice(0, 6);
   const lt = lh + la;
   const anyGoal = 1 - Math.exp(-lt);
   return {
     minute, lambdaHomeLeft: lh, lambdaAwayLeft: la,
     pHome: pHome / s, pDraw: pDraw / s, pAway: pAway / s,
     finalScore: cover[0]?.score ?? [homeScore, awayScore], finalScoreProb: cover[0]?.p ?? 1,
-    cover, over25: over25 / s, btts: btts / s,
+    cover, over25: over25 / s, btts: bt, totalGoals, picks,
     nextGoal: lt > 0 ? { home: (lh / lt) * anyGoal, away: (la / lt) * anyGoal, none: 1 - anyGoal } : { home: 0, away: 0, none: 1 },
   };
 }
