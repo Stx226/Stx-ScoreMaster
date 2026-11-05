@@ -8,4 +8,12 @@ it("distinguishes the English second division", () => {
 });
 it("does not invent an unknown competition", () => {
   expect(competitionName("s:600~l:999999~e:1")).toBe("Compétition non identifiée");
+});import { isExcludedCompetition } from "./competitions";
+it("removes NCAA men's and women's soccer", () => {
+  expect(isExcludedCompetition("s:600~l:5487~e:1")).toBe(true);
+  expect(isExcludedCompetition("s:600~l:5499~e:1")).toBe(true);
+  expect(isExcludedCompetition("s:600~l:9999~e:1", "2026-ncaa-division-ii-men")).toBe(true);
+});
+it("keeps regular leagues", () => {
+  expect(isExcludedCompetition("s:600~l:740~e:1", "2026-27-laliga")).toBe(false);
 });

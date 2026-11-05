@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { competitionName } from "./competitions";
+import { competitionName, isExcludedCompetition } from "./competitions";
 import { z } from "zod";
 import { americanToProb, predict, type Prediction } from "./predict";
 
@@ -27,6 +27,7 @@ function ymd(d: Date) {
 function mapEvent(e: any): Match | null {
   const c = e.competitions?.[0];
   if (!c || !Array.isArray(c.competitors) || c.competitors.length < 2) return null;
+  if (isExcludedCompetition(e.uid ?? c.uid, e.season?.slug, e.league?.slug)) return null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const h = c.competitors.find((x: any) => x.homeAway === "home") ?? c.competitors[0];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
