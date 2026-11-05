@@ -37,3 +37,28 @@ it("normalizes under 3.5 and retains the high-scoring tail", () => {
  expect(p.cover[0]?.p).toBeCloseTo(p.exactScoreProb, 10);
 });
 it("reads ESPN wins losses draws", () => { expect(recordStrength("2-1-3")).toBe(0.5); });
+
+import { projectLive, parseMinute } from "./predict";
+describe("live projection", () => {
+  it("keeps the base prediction untouched", () => {
+    const base = predict({ total: 3 });
+    const copy = JSON.stringify(base);
+    projectLive(base, 2, 0, 70);
+    expect(JSON.stringify(base)).toBe(copy);
+  });
+  it("at full time the projection equals the current score", () => {
+    const pr = projectLive(predict({}), 2, 1, 120);
+    expect(pr.finalScore).toEqual([2, 1]);
+    expect(pr.pHome).toBeCloseTo(1, 10);
+  });
+  it("a 2-0 lead late in the match makes the home win very likely", () => {
+    const pr = projectLive(predict({}), 2, 0, 80);
+    expect(pr.pHome).toBeGreaterThan(0.9);
+    expect(pr.pHome + pr.pDraw + pr.pAway).toBeCloseTo(1, 10);
+  });
+  it("parses ESPN clocks", () => {
+    expect(parseMinute("67'")).toBe(67);
+    expect(parseMinute("45'+2'")).toBe(47);
+    expect(parseMinute("", "HT")).toBe(45);
+  });
+});

@@ -99,3 +99,65 @@ export function predict(input: {
   ].filter((x) => x.p >= 0.5).sort((x, y) => y.p - x.p).slice(0, 5);
   return { lambdaHome, lambdaAway, pHome, pDraw, pAway, exactScore: exact, exactScoreProb, pick, confidence: max, over25, over15, btts, tier, cover, picks };
 }
+
+export type LiveProjection = {
+  minute: number;
+  lambdaHomeLeft: number;
+  lambdaAwayLeft: number;
+  pHome: number;
+  pDraw: number;
+  pAway: number;
+  finalScore: [number, number];
+  finalScoreProb: number;
+  cover: { score: [number, number]; p: number }[];
+  over25: number;
+  btts: number;
+  nextGoal: { home: number; away: number; none: number };
+};
+
+/** Reads an ESPN soccer clock ("67'", "45'+2'", "HT") into elapsed minutes. */
+export function parseMinute(clock?: string | null, statusText?: string | null): number {
+  if (/\bHT\b|mi-temps/i.test(`${statusText ?? ""} ${clock ?? ""}`)) return 45;
+  const nums = String(clock ?? "").match(/\d+/g)?.map(Number) ?? [];
+  if (!nums.length) return 0;
+  return Math.min(120, (nums[0] ?? 0) + (nums[1] ?? 0));
+}
+
+/**
+ * Live projection of the final score: the frozen pre-match expected goals are
+ * scaled to the time left and added to the current score. It never alters the
+ * pre-match prediction it is derived from.
+ */
+export function projectLive(
+  base: Pick<Prediction, "lambdaHome" | "lambdaAway">,
+  homeScore: number,
+  awayScore: number,
+  minute: number,
+): LiveProjection {
+  const FULL = 94; // 90 min + average stoppage time
+  const left = Math.max(0, FULL - Math.min(Math.max(minute, 0), FULL)) / FULL;
+  const lh = base.lambdaHome * left;
+  const la = base.lambdaAway * left;
+  let pHome = 0, pDraw = 0, pAway = 0, over25 = 0, btts = 0, s = 0;
+  const grid: { score: [number, number]; p: number }[] = [];
+  for (let i = 0; i <= 15; i++) for (let j = 0; j <= 15; j++) {
+    const p = poisson(i, lh) * poisson(j, la);
+    const fh = homeScore + i, fa = awayScore + j;
+    s += p;
+    if (fh > fa) pHome += p; else if (fh === fa) pDraw += p; else pAway += p;
+    if (fh + fa > 2) over25 += p;
+    if (fh > 0 && fa > 0) btts += p;
+    grid.push({ score: [fh, fa], p });
+  }
+  for (const g of grid) g.p /= s;
+  const cover = grid.sort((x, y) => y.p - x.p).slice(0, 3);
+  const lt = lh + la;
+  const anyGoal = 1 - Math.exp(-lt);
+  return {
+    minute, lambdaHomeLeft: lh, lambdaAwayLeft: la,
+    pHome: pHome / s, pDraw: pDraw / s, pAway: pAway / s,
+    finalScore: cover[0]?.score ?? [homeScore, awayScore], finalScoreProb: cover[0]?.p ?? 1,
+    cover, over25: over25 / s, btts: btts / s,
+    nextGoal: lt > 0 ? { home: (lh / lt) * anyGoal, away: (la / lt) * anyGoal, none: 1 - anyGoal } : { home: 0, away: 0, none: 1 },
+  };
+}
