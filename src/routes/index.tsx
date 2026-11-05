@@ -227,13 +227,13 @@ function Index() {
       <div className="relative mx-auto max-w-6xl px-4 pb-16">
         <nav className="flex items-center justify-between py-5">
           <div className="font-display text-2xl font-extrabold tracking-[0.3em] text-gold-gradient">STX<span className="ml-2 text-xs tracking-widest text-muted-foreground">SCOREMASTER</span></div>
-          <a href={WHATSAPP} target="_blank" rel="noreferrer" className="btn-gold rounded-full px-4 py-2 text-sm font-bold">👑 Accès VIP</a>
+          <a href={WHATSAPP} target="_blank" rel="noreferrer" className="btn-royal rounded-full px-4 py-2 text-sm font-bold">👑 Accès VIP</a>
         </nav>
 
         <section className="py-4 text-center">
           <ClientOnly><Suspense fallback={<div className="football-scene" />}><FootballScene /></Suspense></ClientOnly>
           <h1 className="font-display text-3xl font-extrabold md:text-5xl"><span className="text-gold-gradient">STX ScoreMaster</span></h1>
-          <p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground">Matchs réels · heure GMT (Ouagadougou)</p>
+          <div className="royal-rule mx-auto mt-3 w-40" /><p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground">Matchs réels · heure GMT (Ouagadougou)</p>
         </section>
 
         <div className="sticky top-0 z-10 -mx-4 bg-background/80 px-4 py-3 backdrop-blur">
@@ -247,7 +247,7 @@ function Index() {
           </div>
           <div className="mt-2 flex gap-2 overflow-x-auto whitespace-nowrap text-xs">
             {([["all", `À venir & direct (${matches.length})`], ["live", `🔴 En direct (${live.length})`], ["vip", "👑 VIP & 💎"], ["exact", "🎯 Scores les plus probables"], ["coupon", "🎟 Coupon"], ["history", `📜 Historique (${history.length})`]] as const).map(([k, l]) => (
-              <Button variant="ghost" size="sm" key={k} aria-pressed={filter === k} onClick={() => setFilter(k)} className={`rounded-full px-3 py-1.5 ${filter === k ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{l}</Button>
+              <Button variant="ghost" size="sm" key={k} aria-pressed={filter === k} onClick={() => setFilter(k)} className={`rounded-full px-3 py-1.5 ${filter === k ? "btn-gold" : "bg-muted text-muted-foreground"}`}>{l}</Button>
             ))}
             {q.isFetching && <span className="ml-auto self-center text-muted-foreground">Sync…</span>}
           </div>
@@ -281,7 +281,7 @@ function Index() {
 
         {byLeague.map(([league, ms]) => (
           <section key={league} className="mt-8">
-            <h3 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wider"><span className="h-px w-6 bg-gold" />{league}<span className="text-muted-foreground">({ms.length})</span></h3>
+            <h3 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wider"><span className="royal-rule w-10" />{league}<span className="text-muted-foreground">({ms.length})</span></h3>
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{ms.map((m) => <MatchCard key={m.id} m={m} />)}</div>
           </section>
         ))}

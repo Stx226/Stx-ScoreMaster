@@ -133,27 +133,33 @@
 }
 
 :root {
-  --background: oklch(0.16 0.045 260);
-  --foreground: oklch(0.97 0.01 90);
-  --card: oklch(0.21 0.05 260);
-  --card-foreground: oklch(0.97 0.01 90);
+  --background: oklch(0.2 0.085 245);
+  --foreground: oklch(0.97 0.012 230);
+  --card: oklch(0.25 0.08 240);
+  --card-foreground: oklch(0.97 0.012 230);
   --primary: oklch(0.82 0.14 85);
-  --primary-foreground: oklch(0.18 0.04 260);
-  --muted: oklch(0.26 0.045 260);
-  --muted-foreground: oklch(0.72 0.03 250);
-  --border: oklch(0.82 0.14 85 / 18%);
-  --gold: oklch(0.82 0.14 85);
+  --primary-foreground: oklch(0.18 0.05 250);
+  --muted: oklch(0.3 0.07 238);
+  --muted-foreground: oklch(0.8 0.04 225);
+  --border: oklch(0.85 0.1 215 / 22%);
+  --gold: oklch(0.84 0.145 85);
   --gold-deep: oklch(0.62 0.13 70);
-  --diamond: oklch(0.9 0.08 220);
-  --up: oklch(0.75 0.18 150);
-  --down: oklch(0.65 0.22 25);
-  --live: oklch(0.65 0.24 25);
+  --diamond: oklch(0.88 0.11 212);
+  --ice: oklch(0.72 0.15 225);
+  --royal: oklch(0.56 0.22 25);
+  --royal-deep: oklch(0.4 0.17 22);
+  --up: oklch(0.78 0.18 150);
+  --down: oklch(0.66 0.22 25);
+  --live: oklch(0.66 0.24 25);
 }
 
 @theme inline {
   --color-gold: var(--gold);
   --color-gold-deep: var(--gold-deep);
   --color-diamond: var(--diamond);
+  --color-ice: var(--ice);
+  --color-royal: var(--royal);
+  --color-royal-deep: var(--royal-deep);
   --color-up: var(--up);
   --color-down: var(--down);
   --color-live: var(--live);
@@ -169,13 +175,29 @@
 
   body {
     background:
-      radial-gradient(ellipse at 20% -10%, oklch(0.35 0.09 255 / 60%), transparent 55%),
-      radial-gradient(ellipse at 100% 30%, oklch(0.45 0.1 80 / 18%), transparent 50%),
-      var(--color-background);
+      radial-gradient(ellipse 90% 60% at 50% -10%, oklch(0.62 0.15 220 / 55%), transparent 60%),
+      radial-gradient(ellipse 50% 40% at 0% 35%, oklch(0.78 0.12 210 / 22%), transparent 70%),
+      radial-gradient(ellipse 45% 35% at 100% 55%, oklch(0.84 0.145 85 / 16%), transparent 70%),
+      radial-gradient(ellipse 60% 40% at 50% 110%, oklch(0.56 0.22 25 / 28%), transparent 70%),
+      linear-gradient(180deg, oklch(0.28 0.1 235), var(--color-background) 45%, oklch(0.16 0.07 250));
     background-attachment: fixed;
     color: var(--color-foreground);
     font-family: var(--font-sans);
     min-height: 100vh;
+  }
+
+  /* Facettes de cristal de glace en filigrane */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background:
+      repeating-linear-gradient(60deg, oklch(0.9 0.08 210 / 5%) 0 1px, transparent 1px 64px),
+      repeating-linear-gradient(-60deg, oklch(0.9 0.08 210 / 5%) 0 1px, transparent 1px 64px),
+      repeating-linear-gradient(0deg, oklch(0.84 0.145 85 / 3%) 0 1px, transparent 1px 110px);
+    mask-image: radial-gradient(ellipse at 50% 30%, black, transparent 85%);
   }
 }
 
@@ -189,19 +211,35 @@
 }
 
 @utility card-lux {
-  background: linear-gradient(160deg, oklch(0.24 0.055 260 / 90%), oklch(0.18 0.045 260 / 90%));
+  background:
+    linear-gradient(135deg, oklch(0.9 0.08 210 / 10%), transparent 35%),
+    linear-gradient(160deg, oklch(0.3 0.09 235 / 88%), oklch(0.2 0.075 245 / 92%));
+  backdrop-filter: blur(10px);
   border: 1px solid var(--border);
-  box-shadow: 0 10px 40px -15px oklch(0 0 0 / 60%), inset 0 1px 0 oklch(1 0 0 / 5%);
+  box-shadow: 0 14px 44px -16px oklch(0.1 0.05 250 / 80%), inset 0 1px 0 oklch(0.95 0.06 210 / 18%);
 }
 
 @utility card-vip {
-  border-color: oklch(0.82 0.14 85 / 60%);
-  box-shadow: 0 0 0 1px oklch(0.82 0.14 85 / 30%), 0 0 40px -10px oklch(0.82 0.14 85 / 45%);
+  border-color: oklch(0.84 0.145 85 / 65%);
+  box-shadow: 0 0 0 1px oklch(0.84 0.145 85 / 30%), 0 0 44px -10px oklch(0.84 0.145 85 / 45%), inset 0 3px 0 var(--royal);
 }
 
 @utility card-diamond {
-  border-color: oklch(0.9 0.08 220 / 70%);
-  box-shadow: 0 0 0 1px oklch(0.9 0.08 220 / 35%), 0 0 50px -8px oklch(0.85 0.1 220 / 50%);
+  border-color: oklch(0.88 0.11 212 / 75%);
+  box-shadow: 0 0 0 1px oklch(0.88 0.11 212 / 35%), 0 0 56px -8px oklch(0.8 0.13 215 / 60%), inset 0 3px 0 var(--gold);
+}
+
+@utility royal-rule {
+  height: 2px;
+  background: linear-gradient(90deg, var(--royal), var(--gold), transparent);
+  border-radius: 9999px;
+}
+
+@utility btn-royal {
+  background: linear-gradient(135deg, var(--royal-deep), var(--royal));
+  color: var(--foreground);
+  border: 1px solid oklch(0.84 0.145 85 / 55%);
+  box-shadow: 0 6px 24px -8px oklch(0.56 0.22 25 / 70%);
 }
 
 @utility btn-gold {
