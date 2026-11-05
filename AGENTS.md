@@ -13,3 +13,4 @@
 - Keep the analytical Poisson engine independent of decorative 3D rendering; the modal exact score must never be forced to match the 1X2 pick.
 - Lazy-load the decorative React Three Fiber scene behind ClientOnly to preserve server rendering and prediction performance.
 - Never claim simulations or independent AI votes were executed without stored, verifiable execution results.
+- Freeze the pre-match prediction at kickoff (last pre-match version) and derive live projections separately from it; live data must never overwrite the base prediction.
