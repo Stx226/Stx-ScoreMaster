@@ -96,7 +96,11 @@ export function predict(input: {
     { label: "Plus de 1.5 buts", p: over15 }, { label: "Moins de 3.5 buts", p: 1 - grid.filter((g) => g.score[0] + g.score[1] > 3).reduce((a, g) => a + g.p, 0) },
     { label: "Plus de 2.5 buts", p: over25 }, { label: "Moins de 2.5 buts", p: 1 - over25 },
     { label: "Les 2 équipes marquent", p: btts }, { label: "Au moins une équipe ne marque pas", p: 1 - btts },
-  ].filter((x) => x.p >= 0.5).sort((x, y) => y.p - x.p).slice(0, 5);
+    { label: "Plus de 0.5 buts", p: 1 - grid.filter((g) => g.score[0] + g.score[1] === 0).reduce((a, g) => a + g.p, 0) },
+    { label: "Moins de 4.5 buts", p: 1 - grid.filter((g) => g.score[0] + g.score[1] > 4).reduce((a, g) => a + g.p, 0) },
+    { label: "Domicile marque au moins 1 but", p: 1 - Math.exp(-lambdaHome) },
+    { label: "Extérieur marque au moins 1 but", p: 1 - Math.exp(-lambdaAway) },
+  ].filter((x) => x.p >= 0.6 && x.p < 0.995).sort((x, y) => y.p - x.p);
   return { lambdaHome, lambdaAway, pHome, pDraw, pAway, exactScore: exact, exactScoreProb, pick, confidence: max, over25, over15, btts, tier, cover, picks };
 }
 
