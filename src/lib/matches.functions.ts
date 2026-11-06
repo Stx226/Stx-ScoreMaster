@@ -3,7 +3,7 @@ import { competitionName, isExcludedCompetition } from "./competitions";
 import { z } from "zod";
 import { americanToProb, predict, type Prediction } from "./predict";
 
-export type Team = { name: string; short: string; logo: string | null; record: string | null; score: string | null };
+export type Team = { name: string; short: string; logo: string | null; color: string | null; record: string | null; score: string | null };
 export type Match = {
   id: string;
   date: string; // ISO UTC
@@ -15,6 +15,7 @@ export type Match = {
   away: Team;
   venue: string | null;
   hasOdds: boolean;
+  odds: { home: number | null; draw: number | null; away: number | null; homeOpen: number | null; awayOpen: number | null } | null; // decimal
   movement: { home: number; away: number } | null; // implied prob change open->close
   prediction: Prediction;
 };
@@ -37,6 +38,7 @@ function mapEvent(e: any): Match | null {
     name: t.team?.displayName ?? "?",
     short: t.team?.abbreviation ?? "",
     logo: t.team?.logo ?? null,
+    color: /^[0-9a-f]{6}$/i.test(t.team?.color ?? "") ? `#${t.team.color}` : null,
     record: t.records?.[0]?.summary ?? null,
     score: t.score ?? null,
   });
@@ -48,6 +50,8 @@ function mapEvent(e: any): Match | null {
   const hpo = americanToProb(ml?.home?.open?.odds);
   const apo = americanToProb(ml?.away?.open?.odds);
   const movement = hp && ap && hpo && apo ? { home: hp - hpo, away: ap - apo } : null;
+  const dec = (x: unknown) => { const p = americanToProb(x as string); return p ? Math.round((1 / p) * 100) / 100 : null; };
+  const odds = hp && ap ? { home: dec(ml?.home?.close?.odds), draw: dec(ml?.draw?.close?.odds), away: dec(ml?.away?.close?.odds), homeOpen: dec(ml?.home?.open?.odds), awayOpen: dec(ml?.away?.open?.odds) } : null;
   const home = team(h), away = team(a);
   return {
     id: String(e.id),
@@ -59,6 +63,7 @@ function mapEvent(e: any): Match | null {
     home, away,
     venue: c.venue?.fullName ?? c.venue?.displayName ?? e.venue?.displayName ?? null,
     hasOdds: !!(hp && ap),
+    odds,
     movement,
     prediction: predict({ homeProb: hp, awayProb: ap, drawProb: dp, total: o?.overUnder ?? null, homeRecord: home.record, awayRecord: away.record }),
   };
