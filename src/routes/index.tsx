@@ -125,32 +125,32 @@ function MatchCard({ m }: { m: Match }) {
   const actual = m.state !== "pre" ? `${m.home.score ?? 0} - ${m.away.score ?? 0}` : null;
   const hit = m.state === "post" && m.home.score !== null && m.away.score !== null && Number(m.home.score) === p.exactScore[0] && Number(m.away.score) === p.exactScore[1];
   return (
-    <article className={`card-lux ${tierClass} relative rounded-lg p-4 pt-5`}>
+    <article className={`card-lux ${tierClass} relative rounded-2xl p-4 pt-6 transition-transform duration-300 hover:-translate-y-1`}>
       {p.tier !== "standard" && (
         <div className="absolute -top-4 left-1/2 -translate-x-1/2 text-2xl"><span className="crown-3d">{p.tier === "diamond" ? "💎" : "👑"}</span></div>
       )}
       <header className="mb-3 flex items-center justify-between gap-2 text-xs">
-        <span className="min-w-0 flex-1 text-muted-foreground">{m.league}</span>
+        <span className="min-w-0 flex-1 truncate font-semibold uppercase tracking-wider text-diamond">{m.league}</span>
         {live ? (
           <span className="flex items-center gap-1 rounded-full bg-live/20 px-2 py-0.5 font-mono font-bold text-live"><span className="live-dot size-2 rounded-full bg-live" />{m.clock}</span>
         ) : m.state === "post" ? (
           <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">Terminé</span>
         ) : (
-          <span className="font-mono text-gold">{fmtTime(m.date)} GMT</span>
+          <span className="rounded-full border border-gold/40 px-2 py-0.5 font-mono text-gold">{fmtTime(m.date)} GMT</span>
         )}
       </header>
       <div className="mb-2 text-center text-[11px] text-muted-foreground">{fmtDay(m.date.slice(0, 10), { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-        <div className="flex flex-col items-center gap-1 text-center"><Logo src={m.home.logo} name={m.home.name} /><span className="line-clamp-2 text-sm font-semibold">{m.home.name}</span></div>
+        <div className="flex flex-col items-center gap-1 text-center"><div className="grid size-16 place-items-center rounded-full border border-diamond/30 bg-muted/60 shadow-[inset_0_1px_0_var(--diamond)]"><Logo src={m.home.logo} name={m.home.name} /></div><span className="line-clamp-2 text-sm font-semibold">{m.home.name}</span></div>
         <div className="text-center">
           <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{m.state === "pre" ? "Score estimé" : "🔒 Pronostic d'avant-match"}</div>
-          <div className="font-mono text-4xl font-extrabold text-gold-gradient">{p.exactScore[0]} - {p.exactScore[1]}</div>
+          <div className="mt-1 rounded-xl border border-gold/40 bg-background/50 px-3 py-1 font-mono text-4xl font-extrabold text-gold-gradient">{p.exactScore[0]} - {p.exactScore[1]}</div>
           {actual && <div className={`mt-1 font-mono text-sm ${live ? "text-live" : hit ? "text-up" : "text-muted-foreground"}`}>{live ? "Direct " : "Final "}{actual}{hit && " ✓"}</div>}
         </div>
-        <div className="flex flex-col items-center gap-1 text-center"><Logo src={m.away.logo} name={m.away.name} /><span className="line-clamp-2 text-sm font-semibold">{m.away.name}</span></div>
+        <div className="flex flex-col items-center gap-1 text-center"><div className="grid size-16 place-items-center rounded-full border border-diamond/30 bg-muted/60 shadow-[inset_0_1px_0_var(--diamond)]"><Logo src={m.away.logo} name={m.away.name} /></div><span className="line-clamp-2 text-sm font-semibold">{m.away.name}</span></div>
       </div>
       {live && <LiveSection m={m} />}
-      <div className="mt-4 flex items-center justify-between rounded-xl bg-muted/60 px-3 py-2 text-sm">
+      <div className="mt-4 flex items-center justify-between rounded-xl border border-royal/40 bg-royal/15 px-3 py-2 text-sm">
         <span>Pronostic : <b className="text-gold">{pickLabel}</b></span>
         <span className="font-mono font-bold">{pct(p.confidence)}</span>
       </div>
@@ -158,9 +158,9 @@ function MatchCard({ m }: { m: Match }) {
         <div className="bg-gold" style={{ width: pct(p.pHome) }} /><div className="bg-muted-foreground/50" style={{ width: pct(p.pDraw) }} /><div className="bg-diamond" style={{ width: pct(p.pAway) }} />
       </div>
       <div className="mt-1 flex justify-between font-mono text-[11px] text-muted-foreground"><span>1 {pct(p.pHome)}</span><span>X {pct(p.pDraw)}</span><span>2 {pct(p.pAway)}</span></div>
-      <div className="mt-3 space-y-1">
+      <div className="mt-3 space-y-2">
         {p.picks.slice(0, 3).map((k, i) => (
-          <div key={k.label} className="flex items-center justify-between text-xs"><span>{i === 0 ? "👑 " : "• "}{k.label}</span><span className="font-mono font-bold text-gold">{pct(k.p)}</span></div>
+          <div key={k.label} className="text-xs"><div className="flex items-center justify-between"><span>{i === 0 ? "👑 " : "• "}{k.label}</span><span className="font-mono font-bold text-gold">{pct(k.p)}</span></div><div className="mt-0.5 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full bg-gradient-to-r from-royal to-gold" style={{ width: pct(k.p) }} /></div></div>
         ))}
       </div>
       <div className="mt-2 flex flex-wrap gap-1 text-[11px]"><span className="text-muted-foreground">Couverture :</span>{p.cover.map((c) => <span key={c.score.join()} className="rounded bg-muted px-1.5 font-mono">{c.score[0]}-{c.score[1]} · {pct(c.p)}</span>)}</div>
