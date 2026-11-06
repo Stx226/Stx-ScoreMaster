@@ -200,18 +200,23 @@ function Fanfare() {
 }
 
 type Leg = { m: Match; label: string; p: number; odd: number; real: boolean };
+const realOdd = (m: Match, label: string) => (label.includes("(1)") ? m.odds?.home : label.includes("(2)") ? m.odds?.away : label.includes("(X)") ? m.odds?.draw : null) ?? null;
+// Each coupon keeps, per match, the riskiest pick still above its probability floor,
+// so odds are worth playing; legs with a payout under 1.15 are skipped.
 function buildCoupons(ms: Match[]) {
-  const legs: Leg[] = ms.flatMap((m) => m.prediction.picks.slice(0, 1).map((k) => {
-    const o = m.odds;
-    const real = k.label.includes("(1)") ? o?.home : k.label.includes("(2)") ? o?.away : k.label.includes("(X)") ? o?.draw : null;
-    return { m, label: k.label, p: k.p, odd: real ?? Math.max(1.01, 1 / k.p), real: !!real };
-  })).sort((a, b) => b.p - a.p);
   const make = (name: string, min: number, target: number, max: number) => {
+    const legs: Leg[] = ms.flatMap((m) => {
+      const k = [...m.prediction.picks].filter((x) => x.p >= min).sort((x, y) => x.p - y.p)[0];
+      if (!k) return [];
+      const r = realOdd(m, k.label);
+      const odd = r ?? 1 / k.p;
+      return odd >= 1.15 ? [{ m, label: k.label, p: k.p, odd, real: !!r }] : [];
+    }).sort((x, y) => y.p - x.p);
     const out: Leg[] = []; let odd = 1, prob = 1;
-    for (const l of legs) { if (l.p < min || out.length >= max) continue; out.push(l); odd *= l.odd; prob *= l.p; if (odd >= target) break; }
+    for (const l of legs) { if (out.length >= max) break; out.push(l); odd *= l.odd; prob *= l.p; if (odd >= target) break; }
     return { name, legs: out, odd, prob };
   };
-  return [make("🛡 Coupon sûr", 0.85, 1.6, 3), make("⚖️ Coupon équilibré", 0.75, 3, 5), make("💎 Grosse cote", 0.68, 10, 8)];
+  return [make("🛡 Coupon sûr", 0.8, 2, 4), make("⚖️ Coupon équilibré", 0.7, 5, 6), make("💎 Grosse cote", 0.6, 20, 10)];
 }
 
 function Stat({ k, v }: { k: string; v: string }) {

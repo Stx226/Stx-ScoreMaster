@@ -264,7 +264,7 @@
 .football-scene { width: 150px; height: 140px; margin: 0 auto; }
 @media (prefers-reduced-motion: reduce) { .particle, .crown-3d, .live-dot, .text-gold-gradient { animation: none; } }
 
-.stx-backdrop { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; pointer-events: none; z-index: 0; perspective: 900px; opacity: .14; }
+.stx-backdrop { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; pointer-events: none; z-index: 0; perspective: 900px; opacity: .2; }
 .stx-crown { font-size: 18vmin; animation: spin3d 12s linear infinite; transform-style: preserve-3d; }
 .stx-word { font-family: var(--font-display); font-weight: 900; font-size: 34vmin; line-height: .9; color: var(--gold); transform: rotateX(18deg); text-shadow: 0 1px 0 var(--gold-deep), 0 2px 0 var(--gold-deep), 0 4px 0 var(--royal-deep), 0 8px 0 var(--royal-deep), 0 18px 40px oklch(0 0 0 / 60%); animation: stx-sway 10s ease-in-out infinite; }
 @keyframes stx-sway { 50% { transform: rotateX(18deg) rotateY(14deg); } }
