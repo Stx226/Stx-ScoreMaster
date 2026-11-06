@@ -5,6 +5,7 @@ import { getMatches, type Match } from "@/lib/matches.functions";
 
 import { Button } from "@/components/ui/button";
 import { parseMinute, projectLive, type Prediction } from "@/lib/predict";
+import stadium from "@/assets/stadium-night.jpg";
 const FootballScene = lazy(() => import("@/components/FootballScene"));
 
 export const Route = createFileRoute("/")({
@@ -125,7 +126,11 @@ function MatchCard({ m }: { m: Match }) {
   const actual = m.state !== "pre" ? `${m.home.score ?? 0} - ${m.away.score ?? 0}` : null;
   const hit = m.state === "post" && m.home.score !== null && m.away.score !== null && Number(m.home.score) === p.exactScore[0] && Number(m.away.score) === p.exactScore[1];
   return (
-    <article className={`card-lux ${tierClass} relative rounded-2xl p-4 pt-6 transition-transform duration-300 hover:-translate-y-1`}>
+    <article className={`card-lux ${tierClass} relative overflow-hidden rounded-2xl p-4 pt-6 transition-transform duration-300 hover:-translate-y-1`}>
+      <img src={stadium} alt="" aria-hidden width={1024} height={640} loading="lazy" className="pointer-events-none absolute inset-x-0 top-0 h-44 w-full object-cover opacity-30 [mask-image:linear-gradient(to_bottom,black,transparent)]" />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-1.5" style={{ background: `linear-gradient(90deg, ${m.home.color ?? "var(--gold)"} 0 50%, ${m.away.color ?? "var(--diamond)"} 50% 100%)` }} />
+      {p.tier === "diamond" && m.state === "pre" && <Fanfare />}
+      <div className="relative">
       {p.tier !== "standard" && (
         <div className="absolute -top-4 left-1/2 -translate-x-1/2 text-2xl"><span className="crown-3d">{p.tier === "diamond" ? "💎" : "👑"}</span></div>
       )}
@@ -141,13 +146,14 @@ function MatchCard({ m }: { m: Match }) {
       </header>
       <div className="mb-2 text-center text-[11px] text-muted-foreground">{fmtDay(m.date.slice(0, 10), { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-        <div className="flex flex-col items-center gap-1 text-center"><div className="grid size-16 place-items-center rounded-full border border-diamond/30 bg-muted/60 shadow-[inset_0_1px_0_var(--diamond)]"><Logo src={m.home.logo} name={m.home.name} /></div><span className="line-clamp-2 text-sm font-semibold">{m.home.name}</span></div>
+        <div className="flex flex-col items-center gap-1 text-center"><div className="grid size-16 place-items-center rounded-full border-2 bg-muted/60" style={{ borderColor: m.home.color ?? "var(--diamond)", boxShadow: `0 0 18px -4px ${m.home.color ?? "var(--diamond)"}` }}><Logo src={m.home.logo} name={m.home.name} /></div><span className="line-clamp-2 text-sm font-semibold">{m.home.name}</span></div>
         <div className="text-center">
           <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{m.state === "pre" ? "Score estimé" : "🔒 Pronostic d'avant-match"}</div>
-          <div className="mt-1 rounded-xl border border-gold/40 bg-background/50 px-3 py-1 font-mono text-4xl font-extrabold text-gold-gradient">{p.exactScore[0]} - {p.exactScore[1]}</div>
+          <div className={`score-plaque mt-1 rounded-xl px-3 py-1 ${p.tier === "diamond" ? "score-plaque-diamond" : ""}`}>{p.tier !== "standard" && <span className="absolute -left-2 -top-2 text-sm">💎</span>}<span className="font-mono text-4xl font-extrabold text-gold-gradient">{p.exactScore[0]} - {p.exactScore[1]}</span>{p.tier !== "standard" && <span className="absolute -bottom-2 -right-2 text-sm">💎</span>}</div>
+          <div className="mt-1 font-mono text-[10px] text-gold">{pct(p.exactScoreProb)} {p.tier === "diamond" && "· 🎺 match maîtrisé"}</div>
           {actual && <div className={`mt-1 font-mono text-sm ${live ? "text-live" : hit ? "text-up" : "text-muted-foreground"}`}>{live ? "Direct " : "Final "}{actual}{hit && " ✓"}</div>}
         </div>
-        <div className="flex flex-col items-center gap-1 text-center"><div className="grid size-16 place-items-center rounded-full border border-diamond/30 bg-muted/60 shadow-[inset_0_1px_0_var(--diamond)]"><Logo src={m.away.logo} name={m.away.name} /></div><span className="line-clamp-2 text-sm font-semibold">{m.away.name}</span></div>
+        <div className="flex flex-col items-center gap-1 text-center"><div className="grid size-16 place-items-center rounded-full border-2 bg-muted/60" style={{ borderColor: m.away.color ?? "var(--diamond)", boxShadow: `0 0 18px -4px ${m.away.color ?? "var(--diamond)"}` }}><Logo src={m.away.logo} name={m.away.name} /></div><span className="line-clamp-2 text-sm font-semibold">{m.away.name}</span></div>
       </div>
       {live && <LiveSection m={m} />}
       <div className="mt-4 flex items-center justify-between rounded-xl border border-royal/40 bg-royal/15 px-3 py-2 text-sm">
@@ -158,14 +164,15 @@ function MatchCard({ m }: { m: Match }) {
         <div className="bg-gold" style={{ width: pct(p.pHome) }} /><div className="bg-muted-foreground/50" style={{ width: pct(p.pDraw) }} /><div className="bg-diamond" style={{ width: pct(p.pAway) }} />
       </div>
       <div className="mt-1 flex justify-between font-mono text-[11px] text-muted-foreground"><span>1 {pct(p.pHome)}</span><span>X {pct(p.pDraw)}</span><span>2 {pct(p.pAway)}</span></div>
-      <div className="mt-3 space-y-2">
-        {p.picks.slice(0, 3).map((k, i) => (
+      <div className="mt-3 text-[10px] font-bold uppercase tracking-widest text-gold">Paris évidents ({p.picks.length}) · 60 % et plus</div>
+      <div className="mt-1 space-y-2">
+        {p.picks.map((k, i) => (
           <div key={k.label} className="text-xs"><div className="flex items-center justify-between"><span>{i === 0 ? "👑 " : "• "}{k.label}</span><span className="font-mono font-bold text-gold">{pct(k.p)}</span></div><div className="mt-0.5 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full bg-gradient-to-r from-royal to-gold" style={{ width: pct(k.p) }} /></div></div>
         ))}
       </div>
       <div className="mt-2 flex flex-wrap gap-1 text-[11px]"><span className="text-muted-foreground">Couverture :</span>{p.cover.map((c) => <span key={c.score.join()} className="rounded bg-muted px-1.5 font-mono">{c.score[0]}-{c.score[1]} · {pct(c.p)}</span>)}</div>
       {m.movement && Math.max(m.movement.home, m.movement.away) >= 0.03 && (
-        <div className="mt-2 rounded-lg bg-diamond/15 px-2 py-1 text-[11px]">↘ Cote en baisse pour <b>{m.movement.home > m.movement.away ? m.home.name : m.away.name}</b> (cote en baisse)</div>
+        <div className={`mt-2 rounded-lg px-2 py-1 text-[11px] ${Math.max(m.movement.home, m.movement.away) >= 0.06 ? "border border-royal/60 bg-royal/20" : "bg-diamond/15"}`}>{Math.max(m.movement.home, m.movement.away) >= 0.06 ? "🚨 Mouvement suspect" : "💰 Argent sur"} : cote en baisse pour <b>{m.movement.home > m.movement.away ? m.home.name : m.away.name}</b> (+{(Math.max(m.movement.home, m.movement.away) * 100).toFixed(1)} pts de probabilité)</div>
       )}
       <Button variant="ghost" onClick={() => setOpen(!open)} aria-expanded={open} className="mt-3 w-full text-xs text-muted-foreground hover:text-gold">{open ? "Masquer l'analyse ▲" : "Voir l'analyse ▼"}</Button>
       {open && (
@@ -176,12 +183,35 @@ function MatchCard({ m }: { m: Match }) {
           <Stat k="Les 2 marquent" v={pct(p.btts)} />
           {m.movement && <div className="col-span-2 rounded-lg bg-muted/50 p-2"><div className="text-muted-foreground">Mouvement des cotes (ouverture → actuel)</div><div className="mt-1 flex justify-between font-mono">
             <span>{m.home.short} <Move v={m.movement.home} /></span><span>{m.away.short} <Move v={m.movement.away} /></span></div></div>}
+          {m.odds && <div className="col-span-2 rounded-lg bg-muted/50 p-2"><div className="text-muted-foreground">Cotes décimales (ouverture → actuelle)</div><div className="mt-1 grid grid-cols-3 text-center font-mono"><span>1 : {m.odds.homeOpen ?? "–"} → <b className="text-gold">{m.odds.home ?? "–"}</b></span><span>X : <b className="text-gold">{m.odds.draw ?? "–"}</b></span><span>2 : {m.odds.awayOpen ?? "–"} → <b className="text-gold">{m.odds.away ?? "–"}</b></span></div></div>}
+          {m.movement && <div className="col-span-2 rounded-lg bg-muted/50 p-2 text-muted-foreground">Mise la plus soutenue : <b className="text-foreground">{Math.abs(m.movement.home) < 0.005 && Math.abs(m.movement.away) < 0.005 ? "aucun mouvement notable" : m.movement.home > m.movement.away ? m.home.name : m.away.name}</b>. Une baisse de cote de 6 pts ou plus est signalée comme suspecte.</div>}
+          <div className="col-span-2 rounded-lg bg-muted/50 p-2"><div className="text-muted-foreground">Paris les plus sûrs (analyse)</div>{p.picks.filter((k) => k.p >= 0.75).map((k) => <div key={k.label} className="flex justify-between"><span>{k.label}</span><b className="font-mono text-gold">{pct(k.p)} · cote juste {(1 / k.p).toFixed(2)}</b></div>)}{!p.picks.some((k) => k.p >= 0.75) && <div>Aucun pari à 75 % ou plus sur ce match.</div>}</div>
           {!m.hasOdds && <div className="col-span-2 text-muted-foreground">Cotes indisponibles : estimation indicative, données limitées.</div>}
           {m.venue && <div className="col-span-2 text-muted-foreground">🏟 {m.venue}</div>}
         </div>
       )}
+      </div>
     </article>
   );
+}
+
+function Fanfare() {
+  return <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">{Array.from({ length: 14 }, (_, i) => <span key={i} className="fanfare-bit" style={{ left: `${(i * 53) % 100}%`, animationDelay: `-${(i * 0.7) % 6}s`, background: i % 3 ? "var(--gold)" : i % 2 ? "var(--diamond)" : "var(--royal)" }} />)}</div>;
+}
+
+type Leg = { m: Match; label: string; p: number; odd: number; real: boolean };
+function buildCoupons(ms: Match[]) {
+  const legs: Leg[] = ms.flatMap((m) => m.prediction.picks.slice(0, 1).map((k) => {
+    const o = m.odds;
+    const real = k.label.includes("(1)") ? o?.home : k.label.includes("(2)") ? o?.away : k.label.includes("(X)") ? o?.draw : null;
+    return { m, label: k.label, p: k.p, odd: real ?? Math.max(1.01, 1 / k.p), real: !!real };
+  })).sort((a, b) => b.p - a.p);
+  const make = (name: string, min: number, target: number, max: number) => {
+    const out: Leg[] = []; let odd = 1, prob = 1;
+    for (const l of legs) { if (l.p < min || out.length >= max) continue; out.push(l); odd *= l.odd; prob *= l.p; if (odd >= target) break; }
+    return { name, legs: out, odd, prob };
+  };
+  return [make("🛡 Coupon sûr", 0.85, 1.6, 3), make("⚖️ Coupon équilibré", 0.75, 3, 5), make("💎 Grosse cote", 0.68, 10, 8)];
 }
 
 function Stat({ k, v }: { k: string; v: string }) {
@@ -210,8 +240,7 @@ function Index() {
   const hits = history.filter((m) => m.home.score !== null && m.away.score !== null && Number(m.home.score) === m.prediction.exactScore[0] && Number(m.away.score) === m.prediction.exactScore[1]).length;
   const upcoming = matches.filter((m) => m.state === "pre");
   const exactTop = [...upcoming].sort((a, b) => b.prediction.exactScoreProb - a.prediction.exactScoreProb).slice(0, 12);
-  const coupon = upcoming.flatMap(m => { const k = m.prediction.picks[0]; return m.hasOdds && k && k.p >= 0.75 ? [{ m, k }] : []; }).sort((a, b) => b.k.p - a.k.p).slice(0, 5);
-  const couponProb = coupon.reduce((a, x) => a * x.k.p, 1);
+  const coupons = useMemo(() => buildCoupons(upcoming), [upcoming]);
   const shown = filter === "history" ? history : filter === "exact" ? exactTop : filter === "coupon" ? [] : matches.filter((m) => filter === "all" || (filter === "live" ? m.state === "in" : m.prediction.tier !== "standard"));
   const byLeague = useMemo(() => {
     const g = new Map<string, Match[]>();
@@ -224,6 +253,7 @@ function Index() {
   return (
     <div className="relative min-h-screen">
       <Particles />
+      <div aria-hidden className="stx-backdrop"><div className="stx-crown">👑</div><div className="stx-word">STX</div></div>
       <div className="relative mx-auto max-w-6xl px-4 pb-16">
         <nav className="flex items-center justify-between py-5">
           <div className="font-display text-2xl font-extrabold tracking-[0.3em] text-gold-gradient">STX<span className="ml-2 text-xs tracking-widest text-muted-foreground">SCOREMASTER</span></div>
@@ -264,14 +294,19 @@ function Index() {
         )}
 
         {filter === "coupon" && (
-          <section className="mx-auto mt-6 max-w-lg p-5">
-            <h3 className="text-center font-display text-xl text-gold-gradient">👑 Coupon du jour</h3>
-            {coupon.length ? <>
-              <ul className="mt-4 divide-y divide-border">{coupon.map(({ m, k }) => (
-                <li key={m.id} className="py-2 text-sm"><div className="flex justify-between"><b>{m.home.name} – {m.away.name}</b><span className="font-mono text-gold">{pct(k.p)}</span></div>
-                <div className="text-xs text-muted-foreground">{fmtTime(m.date)} GMT · {m.league} · {k.label} · score {m.prediction.exactScore.join("-")}</div></li>))}</ul>
-              <p className="mt-3 text-center text-sm">Probabilité combinée estimée (indépendance supposée) : <b className="text-gold">{pct(couponProb)}</b></p>
-            </> : <p className="mt-4 text-center text-sm text-muted-foreground">Aucun pick à 75 % ou plus pour l'instant.</p>}
+          <section className="mx-auto mt-6 grid max-w-5xl gap-5 md:grid-cols-3">
+            {coupons.map((c) => (
+              <div key={c.name} className="card-lux card-vip rounded-2xl p-4">
+                <h3 className="text-center font-display text-lg text-gold-gradient">{c.name}</h3>
+                {c.legs.length ? <>
+                  <ul className="mt-3 divide-y divide-border">{c.legs.map(({ m, label, p, odd, real }) => (
+                    <li key={m.id + label} className="py-2 text-xs"><div className="flex justify-between gap-2"><b className="text-sm">{m.home.name} – {m.away.name}</b><span className="font-mono text-gold">@{odd.toFixed(2)}</span></div>
+                    <div className="text-muted-foreground">{fmtTime(m.date)} GMT · {m.league}</div><div>{label} · {pct(p)} {real ? "· cote réelle" : "· cote juste estimée"}</div></li>))}</ul>
+                  <div className="mt-3 flex justify-between rounded-lg bg-royal/20 px-3 py-2 text-sm"><span>Cote totale <b className="font-mono text-gold">@{c.odd.toFixed(2)}</b></span><span>Chance <b className="font-mono">{pct(c.prob)}</b></span></div>
+                </> : <p className="mt-3 text-center text-xs text-muted-foreground">Pas assez de paris sûrs aujourd'hui.</p>}
+              </div>
+            ))}
+            <p className="text-center text-xs text-muted-foreground md:col-span-3">Cote réelle = cote du marché (1X2). Les autres paris affichent une cote juste (1 ÷ probabilité) : vérifiez la cote chez votre bookmaker.</p>
           </section>
         )}
         {q.isLoading && <p className="mt-10 text-center text-muted-foreground">Chargement des matchs…</p>}
