@@ -1,0 +1,26 @@
+import type { Match } from "./matches.functions";
+import { parseMinute, projectLive } from "./predict";
+
+/** Global 1X2 ranking; exact-score view uses the modal score probability. */
+export function rankMatches(matches: Match[], exact = false): Match[] {
+  return [...matches].sort((a, b) => {
+    const delta = exact ? b.prediction.exactScoreProb - a.prediction.exactScoreProb : b.prediction.confidence - a.prediction.confidence;
+    return delta || a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
+  });
+}
+
+/** A watch signal, not a promise of a comeback or a market opportunity. */
+export function comebackWatch(m: Match) {
+  if (m.state !== "in" || !m.hasOdds || m.prediction.confidence < 0.6 || m.prediction.pick === "X") return null;
+  if (m.home.score === null || m.away.score === null) return null;
+  const home = Number(m.home.score), away = Number(m.away.score);
+  if (!Number.isFinite(home) || !Number.isFinite(away)) return null;
+  const minute = parseMinute(m.clock, m.statusText);
+  if (minute <= 0 || minute > 85) return null;
+  const isHome = m.prediction.pick === "1";
+  if (isHome ? home >= away : away >= home) return null;
+  const live = projectLive(m.prediction, home, away, minute);
+  const win = isHome ? live.pHome : live.pAway;
+  if (win < 0.25) return null;
+  return { team: isHome ? m.home.name : m.away.name, win, avoidLoss: win + live.pDraw, minute };
+}
