@@ -8,6 +8,8 @@ export type Match = {
   id: string;
   date: string; // ISO UTC
   league: string;
+  leagueLogo?: string | null;
+  oddsProvider?: string | null;
   state: "pre" | "in" | "post";
   clock: string;
   statusText: string;
@@ -63,6 +65,7 @@ function mapEvent(e: any): Match | null {
     home, away,
     venue: c.venue?.fullName ?? c.venue?.displayName ?? e.venue?.displayName ?? null,
     hasOdds: !!(hp && ap),
+    oddsProvider: o?.provider?.name ?? null,
     odds,
     movement,
     prediction: predict({ homeProb: hp, awayProb: ap, drawProb: dp, total: o?.overUnder ?? null, homeRecord: home.record, awayRecord: away.record }),
@@ -90,5 +93,17 @@ export const getMatches = createServerFn({ method: "GET" })
       }
     }
     matches.sort((x, y) => x.date.localeCompare(y.date));
+    // The catalogue provides official logos keyed by league ID, not season slug.
+    try {
+      const response = await fetch("https://site.api.espn.com/apis/site/v2/leagues/dropdown?lang=en&region=us&sport=soccer", { signal: AbortSignal.timeout(5000) });
+      if (response.ok) {
+        const catalogue = await response.json() as { leagues?: { id: string; logos?: { href: string; rel?: string[] }[] }[] };
+        const logos = new Map((catalogue.leagues ?? []).map(l => [competitionName(`s:600~l:${l.id}`), l.logos?.find(x => x.rel?.includes("dark"))?.href ?? l.logos?.[0]?.href]));
+        for (const m of matches) {
+          const url = logos.get(m.league);
+          m.leagueLogo = url?.startsWith("https://a.espncdn.com/") ? url : null;
+        }
+      }
+    } catch { /* Logos must never prevent match data from rendering. */ }
     return { matches, error: failures === results.length ? "Source indisponible, nouvel essai automatique…" : failures ? "Couverture partielle : une source est momentanément indisponible." : null, updatedAt: new Date().toISOString() };
   });
