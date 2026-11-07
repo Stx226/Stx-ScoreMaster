@@ -1,4 +1,7 @@
 # Améliorations
+- [ ] Coordonner les cartes, logos de compétition, typographie et fiches détaillées.
+- [ ] Classer globalement les matchs par probabilité et ajouter des alertes live probabilistes testées.
+- [ ] Ajouter les consignes et distinguer cotes mesurées / flux d’argent indisponibles.
 - [x] Corriger les noms de compétitions et les libellés français.
 - [x] Ajouter un ballon 3D animé sans perturber les matchs.
 - [x] Corriger les erreurs de calcul et afficher les limites des données.
