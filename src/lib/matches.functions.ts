@@ -81,7 +81,7 @@ export const getMatches = createServerFn({ method: "GET" })
     const day = new Date(data.date + "T00:00:00Z");
     const prev = new Date(day.getTime() - 86400000);
     const urls = [prev, day].map((d) => `https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=${ymd(d)}&limit=1000`);
-    const results = await Promise.allSettled(urls.map((u) => fetch(u).then((r) => (r.ok ? r.json() : Promise.reject(r.status)))));
+    const results = await Promise.allSettled(urls.map((u) => fetch(u, { headers: { "Accept": "application/json", "User-Agent": "STXScoreMaster/1.0" }, signal: AbortSignal.timeout(12000) }).then((r) => (r.ok ? r.json() : Promise.reject(r.status)))));
     const seen = new Set<string>();
     const matches: Match[] = [];
     let failures = 0;
