@@ -98,7 +98,7 @@ export const getMatches = createServerFn({ method: "GET" })
     matches.sort((x, y) => x.date.localeCompare(y.date));
     // The catalogue provides official logos keyed by league ID, not season slug.
     try {
-      const response = await fetch("https://site.api.espn.com/apis/site/v2/leagues/dropdown?lang=en&region=us&sport=soccer", { signal: AbortSignal.timeout(5000) });
+      const response = await fetch("https://site.api.espn.com/apis/site/v2/leagues/dropdown?lang=en&region=us&sport=soccer", { headers: { "Accept": "application/json", "User-Agent": "STXScoreMaster/1.0" }, signal: AbortSignal.timeout(5000) });
       if (response.ok) {
         const catalogue = await response.json() as { leagues?: { id: string; logos?: { href: string; rel?: string[] }[] }[] };
         const logos = new Map((catalogue.leagues ?? []).map(l => [l.id, l.logos?.find(x => x.rel?.includes("dark"))?.href ?? l.logos?.[0]?.href]));
