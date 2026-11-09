@@ -8,8 +8,10 @@ export type Match = {
   id: string;
   date: string; // ISO UTC
   league: string;
+  leagueId?: string | null;
   leagueLogo?: string | null;
   oddsProvider?: string | null;
+  observedPre?: boolean;
   state: "pre" | "in" | "post";
   clock: string;
   statusText: string;
@@ -59,6 +61,7 @@ function mapEvent(e: any): Match | null {
     id: String(e.id),
     date: e.date,
     league: competitionName(e.uid ?? c.uid),
+    leagueId: String(e.uid ?? c.uid ?? "").match(/~l:(\d+)/)?.[1] ?? null,
     state: e.status?.type?.state ?? "pre",
     clock: e.status?.displayClock ?? "",
     statusText: e.status?.type?.shortDetail ?? "",
@@ -78,12 +81,12 @@ export const getMatches = createServerFn({ method: "GET" })
     const day = new Date(data.date + "T00:00:00Z");
     const prev = new Date(day.getTime() - 86400000);
     const urls = [prev, day].map((d) => `https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=${ymd(d)}&limit=1000`);
-    const results = await Promise.allSettled(urls.map((u) => fetch(u).then((r) => (r.ok ? r.json() : Promise.reject(r.status)))));
+    const results = await Promise.allSettled(urls.map((u) => fetch(u, { headers: { "Accept": "application/json", "User-Agent": "STXScoreMaster/1.0" }, signal: AbortSignal.timeout(12000) }).then((r) => (r.ok ? r.json() : Promise.reject(r.status)))));
     const seen = new Set<string>();
     const matches: Match[] = [];
     let failures = 0;
     for (const r of results) {
-      if (r.status !== "fulfilled") { failures++; continue; }
+      if (r.status !== "fulfilled") { console.warn("ESPN scoreboard unavailable", r.reason instanceof Error ? r.reason.message : r.reason); failures++; continue; }
       for (const e of r.value.events ?? []) {
         const m = mapEvent(e);
         if (!m || seen.has(m.id)) continue;
@@ -95,12 +98,12 @@ export const getMatches = createServerFn({ method: "GET" })
     matches.sort((x, y) => x.date.localeCompare(y.date));
     // The catalogue provides official logos keyed by league ID, not season slug.
     try {
-      const response = await fetch("https://site.api.espn.com/apis/site/v2/leagues/dropdown?lang=en&region=us&sport=soccer", { signal: AbortSignal.timeout(5000) });
+      const response = await fetch("https://site.api.espn.com/apis/site/v2/leagues/dropdown?lang=en&region=us&sport=soccer", { headers: { "Accept": "application/json", "User-Agent": "STXScoreMaster/1.0" }, signal: AbortSignal.timeout(5000) });
       if (response.ok) {
         const catalogue = await response.json() as { leagues?: { id: string; logos?: { href: string; rel?: string[] }[] }[] };
-        const logos = new Map((catalogue.leagues ?? []).map(l => [competitionName(`s:600~l:${l.id}`), l.logos?.find(x => x.rel?.includes("dark"))?.href ?? l.logos?.[0]?.href]));
+        const logos = new Map((catalogue.leagues ?? []).map(l => [l.id, l.logos?.find(x => x.rel?.includes("dark"))?.href ?? l.logos?.[0]?.href]));
         for (const m of matches) {
-          const url = logos.get(m.league);
+          const url = m.leagueId ? logos.get(m.leagueId) : null;
           m.leagueLogo = url?.startsWith("https://a.espncdn.com/") ? url : null;
         }
       }

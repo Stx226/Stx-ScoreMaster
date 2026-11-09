@@ -14,3 +14,5 @@
 - Lazy-load the decorative React Three Fiber scene behind ClientOnly to preserve server rendering and prediction performance.
 - Never claim simulations or independent AI votes were executed without stored, verifiable execution results.
 - Freeze the pre-match prediction at kickoff (last pre-match version) and derive live projections separately from it; live data must never overwrite the base prediction.
+- Keep global ranking and cautious live-watch criteria in the pure match-insights module; gate comeback signals on a pre-kickoff observation so unverified baselines never trigger them.
+- Resolve competition logos from ESPN's league catalogue by official league ID; a missing emblem must not block match data or masquerade as another competition.

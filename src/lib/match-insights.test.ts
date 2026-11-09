@@ -19,7 +19,7 @@ describe("global ranking", () => {
   });
 });
 describe("comeback watch", () => {
-  const fav: Match = { ...fixture("fav", 0.8), state: "in", clock: "20'", home: { ...team, name: "Favori", score: "0" }, away: { ...team, score: "1" }, prediction: predict({ homeProb: 0.9, awayProb: 0.04, drawProb: 0.06, total: 4 }) };
+  const fav: Match = { ...fixture("fav", 0.8), observedPre: true, state: "in", clock: "20'", home: { ...team, name: "Favori", score: "0" }, away: { ...team, score: "1" }, prediction: predict({ homeProb: 0.9, awayProb: 0.04, drawProb: 0.06, total: 4 }) };
   it("signals a trailing favourite and keeps the base prediction unchanged", () => {
     const copy = JSON.stringify(fav.prediction);
     expect(comebackWatch(fav)?.team).toBe("Favori");
@@ -28,6 +28,8 @@ describe("comeback watch", () => {
   });
   it("never signals a leading favourite", () => expect(comebackWatch({ ...fav, home: { ...fav.home, score: "2" } })).toBeNull());
   it("does not signal without market odds", () => expect(comebackWatch({ ...fav, hasOdds: false })).toBeNull());
+  it("does not signal an unverified pre-match baseline", () => expect(comebackWatch({ ...fav, observedPre: false })).toBeNull());
+  it("does not signal a deficit greater than one goal", () => expect(comebackWatch({ ...fav, away: { ...fav.away, score: "2" } })).toBeNull());
   it("does not signal after minute 85 or when finished", () => {
     expect(comebackWatch({ ...fav, clock: "86'" })).toBeNull();
     expect(comebackWatch({ ...fav, state: "post" })).toBeNull();
