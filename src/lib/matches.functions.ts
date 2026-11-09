@@ -86,7 +86,7 @@ export const getMatches = createServerFn({ method: "GET" })
     const matches: Match[] = [];
     let failures = 0;
     for (const r of results) {
-      if (r.status !== "fulfilled") { failures++; continue; }
+      if (r.status !== "fulfilled") { console.warn("ESPN scoreboard unavailable", r.reason instanceof Error ? r.reason.message : r.reason); failures++; continue; }
       for (const e of r.value.events ?? []) {
         const m = mapEvent(e);
         if (!m || seen.has(m.id)) continue;
