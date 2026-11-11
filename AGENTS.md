@@ -16,3 +16,5 @@
 - Freeze the pre-match prediction at kickoff (last pre-match version) and derive live projections separately from it; live data must never overwrite the base prediction.
 - Keep global ranking and cautious live-watch criteria in the pure match-insights module; gate comeback signals on a pre-kickoff observation so unverified baselines never trigger them.
 - Resolve competition logos from ESPN's league catalogue by official league ID; a missing emblem must not block match data or masquerade as another competition.
+- Keep radar eligibility and feed freshness in the pure match-monitor module; stale/offline/partial feeds and unverified live baselines suppress signals to avoid false opportunity claims.
+- Automatic monitoring is browser-scoped with connection-aware polling and bounded backoff; never describe it as a persistent background worker or a verified profitable betting service.

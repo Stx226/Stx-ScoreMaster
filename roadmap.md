@@ -1,4 +1,6 @@
 # Améliorations
+- [x] Ajouter un radar automatique avant-match/direct avec contrôle de fraîcheur et reprise après coupure.
+- [x] Vérifier le radar, les fiches et la présentation sur téléphone.
 - [x] Coordonner les cartes, logos de compétition, typographie et fiches détaillées.
 - [x] Classer globalement les matchs par probabilité et ajouter des alertes live probabilistes testées.
 - [x] Ajouter les consignes et distinguer cotes mesurées / flux d’argent indisponibles.
