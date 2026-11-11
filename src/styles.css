@@ -261,7 +261,12 @@
 .particle { position: absolute; animation: floaty linear infinite; transform-style: preserve-3d; }
 .crown-3d { display: inline-block; animation: spin3d 5s linear infinite; transform-style: preserve-3d; filter: drop-shadow(0 0 8px oklch(0.82 0.14 85 / 80%)); }
 .live-dot { animation: pulse-live 1.2s ease-in-out infinite; }
-.football-scene { width: 150px; height: 140px; margin: 0 auto; }
+.football-scene { width: 100%; height: 250px; margin: 0 auto; pointer-events: none; }
+.luxury-stage { position: relative; width: 100%; max-width: 620px; margin: -12px auto -8px; }
+.luxury-stage::after { content: ""; position: absolute; inset: 8% 12%; border-bottom: 1px solid var(--gold); border-radius: 50%; opacity: .35; transform: rotateX(65deg); pointer-events: none; }
+.score-jewel { background: linear-gradient(120deg, color-mix(in oklch, var(--gold-deep) 22%, transparent), color-mix(in oklch, var(--background) 85%, transparent), color-mix(in oklch, var(--gold) 12%, transparent)); border: 1px solid color-mix(in oklch, var(--gold) 55%, transparent); border-radius: 6px; padding: 14px 12px; box-shadow: inset 0 1px 0 color-mix(in oklch, var(--gold) 45%, transparent); }
+.match-sheet[data-tier="diamond"] .score-jewel { border-color: var(--diamond); }
+@media (min-width: 640px) { .football-scene { height: 285px; } }
 @media (prefers-reduced-motion: reduce) { .particle, .crown-3d, .live-dot, .text-gold-gradient { animation: none; } }
 
 .stx-backdrop { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; pointer-events: none; z-index: 0; perspective: 900px; opacity: .2; }

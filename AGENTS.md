@@ -18,3 +18,5 @@
 - Resolve competition logos from ESPN's league catalogue by official league ID; a missing emblem must not block match data or masquerade as another competition.
 - Keep radar eligibility and feed freshness in the pure match-monitor module; stale/offline/partial feeds and unverified live baselines suppress signals to avoid false opportunity claims.
 - Automatic monitoring is browser-scoped with connection-aware polling and bounded backoff; never describe it as a persistent background worker or a verified profitable betting service.
+- Keep Masterclass eligibility and ranking in match-insights; show every qualifying market without treating exact-score probability as market confidence.
+- Use one client-only decorative canvas with a bundled typeface and bounded objects; motion preferences pause animation without affecting predictions.

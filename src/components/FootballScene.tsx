@@ -2,6 +2,63 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, Lightformer } from "@react-three/drei";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Color, DodecahedronGeometry, Group, Quaternion, SRGBColorSpace, Vector3 } from "three";
+import { FontLoader } from "three/addons/loaders/FontLoader.js";
+import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
+import typeface from "@/assets/stx-typeface.json";
+
+function Regalia({ reduced }: { reduced: boolean }) {
+  const group = useRef<Group>(null);
+  const stream = useRef<Group>(null);
+  const font = useMemo(() => new FontLoader().parse(typeface), []);
+  const text = useMemo(() => {
+    const geometry = new TextGeometry("STX", { font, size: 1.12, depth: 0.18, curveSegments: 6, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.018, bevelSegments: 2 });
+    geometry.center();
+    return geometry;
+  }, [font]);
+  useEffect(() => () => text.dispose(), [text]);
+  const palette = useMemo(() => {
+    const css = getComputedStyle(document.documentElement);
+    const canvas = document.createElement("canvas"); canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext("2d");
+    const token = (name: string) => {
+      if (!ctx) return new Color();
+      ctx.fillStyle = css.getPropertyValue(name).trim(); ctx.fillRect(0, 0, 1, 1);
+      const pixel = ctx.getImageData(0, 0, 1, 1).data;
+      return new Color().setRGB((pixel[0] ?? 0) / 255, (pixel[1] ?? 0) / 255, (pixel[2] ?? 0) / 255, SRGBColorSpace);
+    };
+    return { gold: token("--gold"), ice: token("--diamond"), red: token("--royal") };
+  }, []);
+  useFrame(({ clock }, delta) => {
+    if (reduced) return;
+    const t = clock.getElapsedTime();
+    if (group.current) group.current.rotation.y = Math.sin(t * 0.3) * 0.15;
+    stream.current?.children.forEach((child, i) => {
+      const phase = (t * 0.13 + i / 20) % 1;
+      child.position.set(Math.sin(phase * Math.PI * 2 + i) * (1.9 + (i % 3) * 0.2), 2.2 - phase * 4.4, -0.5 + Math.cos(phase * Math.PI * 2 + i) * 0.5);
+      child.rotation.x += Math.min(delta, 0.05) * 0.5;
+      child.rotation.z += Math.min(delta, 0.05) * 0.35;
+    });
+  });
+  return <>
+    <group ref={group} position={[0, 0.1, 0]}>
+      <mesh geometry={text} position={[0, -0.3, 0]}><meshStandardMaterial color={palette.gold} metalness={0.92} roughness={0.2} /></mesh>
+      <group position={[0, 0.65, 0]}>
+        <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.6, 0.08, 8, 40]} /><meshStandardMaterial color={palette.gold} metalness={0.9} roughness={0.2} /></mesh>
+        {Array.from({ length: 5 }, (_, i) => <group key={i} position={[(i - 2) * 0.25, 0.15, 0]}>
+          <mesh rotation-z={(2 - i) * 0.14}><coneGeometry args={[0.16, i === 2 ? 0.62 : 0.46, 4]} /><meshStandardMaterial color={palette.gold} metalness={0.9} roughness={0.22} /></mesh>
+          <mesh position-y={i === 2 ? 0.36 : 0.29}><octahedronGeometry args={[0.07]} /><meshStandardMaterial color={i === 2 ? palette.red : palette.ice} metalness={0.45} roughness={0.12} /></mesh>
+        </group>)}
+      </group>
+    </group>
+    <group ref={stream}>{Array.from({ length: 20 }, (_, i) => <group key={i} position={[Math.sin(i) * 2, 2.2 - i / 20 * 4.4, -0.4]} rotation={[i, 0, i * 0.7]}>
+      {i % 3 === 0 ? <mesh><octahedronGeometry args={[0.14]} /><meshPhysicalMaterial color={palette.ice} metalness={0.25} roughness={0.06} clearcoat={1} /></mesh> : <group>
+        <mesh><cylinderGeometry args={[0.15, 0.15, 0.04, 24]} /><meshStandardMaterial color={palette.gold} metalness={0.95} roughness={0.21} /></mesh>
+        <mesh rotation-x={Math.PI / 2} position-y={0.025}><torusGeometry args={[0.12, 0.008, 5, 24]} /><meshStandardMaterial color={palette.gold} metalness={0.9} roughness={0.18} /></mesh>
+      </group>}
+    </group>)}</group>
+    <group position={[1.7, -0.95, 0.35]} scale={0.42}><Ball reduced={reduced} /></group>
+  </>;
+}
 
 function Ball({ reduced }: { reduced: boolean }) {
   const group = useRef<Group>(null);
@@ -53,12 +110,12 @@ export default function FootballScene() {
     update(); media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
-  return <div className="football-scene" aria-label="Ballon de football doré animé">
-    <Canvas dpr={[1, 1.5]} camera={{ position: [0, 0, 4.2], fov: 38 }} frameloop={reduced ? "demand" : "always"} fallback={<span className="text-4xl">⚽</span>}>
+  return <div className="football-scene" role="img" aria-label="STX en relief sous une couronne, ballon doré, pièces d’or et diamants en mouvement">
+    <Canvas dpr={[1, 1.5]} camera={{ position: [0, 0, 7.8], fov: 38 }} frameloop={reduced ? "demand" : "always"} fallback={<span className="text-gold font-display text-5xl">♛ STX</span>}>
       <ambientLight intensity={0.7} />
       <directionalLight position={[3, 4, 5]} intensity={2.5} />
       <Environment resolution={64}><Lightformer intensity={2} position={[0, 3, 2]} scale={[4, 4, 1]} /><Lightformer intensity={1} position={[-3, 0, 1]} scale={[2, 4, 1]} /></Environment>
-      <Ball reduced={reduced} />
+      <Regalia reduced={reduced} />
     </Canvas>
   </div>;
 }
