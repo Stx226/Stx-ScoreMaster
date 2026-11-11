@@ -7,17 +7,19 @@ import { Button } from "@/components/ui/button";
 import { parseMinute, projectLive, type Prediction } from "@/lib/predict";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { ArrowUpRight, BellRing, BookOpen, ShieldCheck, Trophy, Diamond, LockKeyhole } from "lucide-react";
+import { ArrowUpRight, BellRing, BookOpen, ShieldCheck, Trophy, Diamond, LockKeyhole, Radar, RefreshCw, WifiOff } from "lucide-react";
 import { rankMatches, comebackWatch } from "@/lib/match-insights";
+import { isFeedFresh, pollingDelay, scanMatches } from "@/lib/match-monitor";
+import { useMatchMonitor } from "@/hooks/use-match-monitor";
 const FootballScene = lazy(() => import("@/components/FootballScene"));
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "STX ScoreMaster — Pronostics & Scores Exacts du jour" },
-      { name: "description", content: "Pronostics football et score exact pour chaque match du jour, tous championnats, avec suivi en direct et logos officiels." },
+      { name: "description", content: "Radar football avant-match et direct : sélections probabilistes, scores exacts, suivi automatique et logos officiels." },
       { property: "og:title", content: "STX ScoreMaster — Pronostics & Scores Exacts" },
-      { property: "og:description", content: "Tous les matchs du jour classés par date, score exact, probabilités et direct." },
+      { property: "og:description", content: "Matchs du jour classés par probabilité, radar avant-match et projections en direct avec contrôle de fraîcheur." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -196,13 +198,18 @@ function Stat({ k, v }: { k: string; v: string }) {
 function Index() {
   const [today, setToday] = useState(todayUTC);
   const [date, setDate] = useState(today);
-  const [filter, setFilter] = useState<"all" | "live" | "vip" | "exact" | "coupon" | "history" | "guide">("all");
+  const [filter, setFilter] = useState<"all" | "live" | "vip" | "exact" | "coupon" | "history" | "guide" | "radar">("all");
+  const [radarMode, setRadarMode] = useState<"all" | "pre" | "in">("all");
+  const { now, online } = useMatchMonitor();
   useEffect(() => { const t = setInterval(() => { const next = todayUTC(); setToday(previous => { if (previous !== next) setDate(selected => selected === previous ? next : selected); return next; }); }, 60000); return () => clearInterval(t); }, []);
 
   const q = useQuery({
     queryKey: ["matches", date],
     queryFn: () => getMatches({ data: { date } }),
-    refetchInterval: (query) => (query.state.data?.matches.some((m) => m.state === "in") || date === today ? 20000 : 120000),
+    refetchInterval: (query) => date < today ? 120000 : pollingDelay(!!query.state.data?.matches.some((m) => m.state === "in"), query.state.fetchFailureCount),
+    refetchOnReconnect: "always",
+    refetchOnWindowFocus: "always",
+    staleTime: 10000,
     retry: 5,
     retryDelay: (n) => Math.min(1000 * 2 ** n, 15000),
   });
@@ -216,9 +223,12 @@ function Index() {
   const upcoming = matches.filter((m) => m.state === "pre");
   const exactTop = [...upcoming].sort((a, b) => b.prediction.exactScoreProb - a.prediction.exactScoreProb).slice(0, 12);
   const coupons = useMemo(() => buildCoupons(upcoming), [upcoming]);
-  const shown = filter === "history" ? history : filter === "exact" ? exactTop : filter === "coupon" ? [] : matches.filter((m) => filter === "all" || (filter === "live" ? m.state === "in" : m.prediction.tier !== "standard"));
+  const shown = filter === "history" ? history : filter === "exact" ? exactTop : filter === "coupon" || filter === "radar" || filter === "guide" ? [] : matches.filter((m) => filter === "all" || (filter === "live" ? m.state === "in" : m.prediction.tier !== "standard"));
   const ranked = useMemo(() => rankMatches(shown, filter === "exact"), [shown, filter]);
   const alerts = live.flatMap(m => { const signal = comebackWatch(m); return signal ? [{ m, signal }] : []; });
+  const fresh = isFeedFresh(q.data?.updatedAt, now, online, q.isError || !!q.data?.error);
+  const signals = useMemo(() => scanMatches(all, fresh, radarMode), [all, fresh, radarMode]);
+  const age = q.data?.updatedAt && now ? Math.max(0, Math.floor((now - Date.parse(q.data.updatedAt)) / 1000)) : null;
   const days = Array.from({ length: 10 }, (_, i) => addDays(today, i - 2));
 
   return (
@@ -236,6 +246,15 @@ function Index() {
           <div className="royal-rule mx-auto mt-3 w-40" /><p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground">Matchs réels · heure GMT (Ouagadougou)</p>
         </section>
 
+        <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-3 text-xs" role="status">
+          <div className="flex items-center gap-2"><span className={`size-2 rounded-full ${fresh ? "bg-up" : "bg-gold"}`} />
+            <span className={fresh ? "text-up" : "text-gold"}>{!online ? "Hors connexion" : q.isLoading ? "Connexion à ESPN…" : fresh ? "Suivi automatique actif" : "Radar en attente de données fiables"}</span>
+          </div>
+          <div className="flex items-center gap-2 text-muted-foreground">{age !== null && <span>Dernière lecture : {age < 60 ? `${age} s` : `${Math.floor(age / 60)} min`}</span>}
+            <Button size="icon" variant="ghost" aria-label="Actualiser les matchs" title="Actualiser les matchs" disabled={!online || q.isFetching} onClick={() => { void q.refetch(); }}><RefreshCw className={`size-4 ${q.isFetching ? "animate-spin motion-reduce:animate-none" : ""}`} /></Button>
+          </div>
+        </div>
+
         <div className="sticky top-0 z-10 -mx-4 bg-background/80 px-4 py-3 backdrop-blur">
           <div className="flex gap-2 overflow-x-auto pb-1">
             {days.map((d) => (
@@ -246,7 +265,7 @@ function Index() {
             ))}
           </div>
           <div className="mt-2 flex gap-2 overflow-x-auto whitespace-nowrap text-xs">
-            {([["all", `À venir & direct (${matches.length})`], ["live", `🔴 En direct (${live.length})`], ["vip", "👑 VIP & 💎"], ["exact", "🎯 Scores les plus probables"], ["coupon", "🎟 Coupon"], ["history", `📜 Historique (${history.length})`], ["guide", "Consignes"]] as const).map(([k, l]) => (
+            {([["all", `À venir & direct (${matches.length})`], ["radar", "◎ Radar"], ["live", `🔴 En direct (${live.length})`], ["vip", "👑 VIP & 💎"], ["exact", "🎯 Scores les plus probables"], ["coupon", "🎟 Coupon"], ["history", `📜 Historique (${history.length})`], ["guide", "Consignes"]] as const).map(([k, l]) => (
               <Button variant="ghost" size="sm" key={k} aria-pressed={filter === k} onClick={() => setFilter(k)} className={`rounded-full px-3 py-1.5 ${filter === k ? "btn-gold" : "bg-muted text-muted-foreground"}`}>{l}</Button>
             ))}
             {q.isFetching && <span className="ml-auto self-center text-muted-foreground">Sync…</span>}
@@ -256,8 +275,14 @@ function Index() {
         <h2 className="mt-6 font-display text-lg capitalize text-gold">{fmtDay(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h2>
         {filter === "history" && history.length > 0 && <p className="mt-1 text-sm text-muted-foreground">Correspondances avec l’estimation recalculée : <b className="text-up">{hits}</b> / {matchesWithScores.length} · pas un bilan de pronostics archivés</p>}
 
-        {filter !== "guide" && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>{filter === "exact" ? "Classement par probabilité du score exact" : "Classement par probabilité 1X2 décroissante"}</span><span>{q.data?.updatedAt ? `Consultation à ${fmtTime(q.data.updatedAt)} GMT` : ""}</span></div>}
-        {alerts.length > 0 && (filter === "all" || filter === "live") && !q.isError && !q.data?.error && <aside aria-live="polite" className="mt-4 space-y-2">{alerts.map(({m, signal}) => <div key={`${m.id}-${m.home.score}-${m.away.score}`} className="live-watch flex gap-3 rounded-lg border border-gold/50 bg-gold/10 p-3 text-sm"><BellRing className="size-5 shrink-0 text-gold" /><div><b className="text-gold">{signal.team} est mené · {signal.minute}′</b><p className="mt-1 text-xs text-muted-foreground">Retour possible selon le modèle : victoire {pct(signal.win)}, nul ou victoire {pct(signal.avoidLoss)}. Ce n’est pas un conseil de mise.</p></div></div>)}</aside>}
+        {filter !== "guide" && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>{filter === "radar" ? "Classement par probabilité du pari retenu" : filter === "exact" ? "Classement par probabilité du score exact" : "Classement par probabilité 1X2 décroissante"}</span><span>{q.data?.updatedAt ? `Consultation à ${fmtTime(q.data.updatedAt)} GMT` : ""}</span></div>}
+        {alerts.length > 0 && (filter === "all" || filter === "live") && fresh && <aside aria-live="polite" className="mt-4 space-y-2">{alerts.map(({m, signal}) => <div key={`${m.id}-${m.home.score}-${m.away.score}`} className="live-watch flex gap-3 rounded-lg border border-gold/50 bg-gold/10 p-3 text-sm"><BellRing className="size-5 shrink-0 text-gold" /><div><b className="text-gold">{signal.team} est mené · {signal.minute}′</b><p className="mt-1 text-xs text-muted-foreground">Retour possible selon le modèle : victoire {pct(signal.win)}, nul ou victoire {pct(signal.avoidLoss)}. Ce n’est pas un conseil de mise.</p></div></div>)}</aside>}
+        {filter === "radar" && <section className="mt-5" aria-label="Radar des sélections">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4"><h2 className="flex items-center gap-2 font-display text-2xl text-gold"><Radar className="size-6 text-diamond" />Radar des sélections</h2><div className="flex gap-1" role="group" aria-label="Période du radar">{([["all", "Tous"], ["pre", "Avant-match"], ["in", "Direct"]] as const).map(([mode, label]) => <Button key={mode} variant={radarMode === mode ? "default" : "ghost"} size="sm" aria-pressed={radarMode === mode} onClick={() => setRadarMode(mode)}>{label}</Button>)}</div></div>
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">Probabilités estimées ≥ 70 % · cotes disponibles sur ESPN · aucun gain garanti. Les prix des paris BTTS, double chance et buts ne sont pas fournis. En direct, le pronostic doit avoir été observé avant le coup d’envoi dans ce navigateur.</p>
+          {!fresh ? <div className="flex items-center gap-3 border-y border-border py-8 text-sm text-gold"><WifiOff className="size-5 shrink-0" />Sélections suspendues : données absentes, anciennes, partielles ou connexion interrompue.</div> : signals.length ? <div className="mt-5 grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">{signals.slice(0, 18).map((signal, i) => <div key={signal.match.id} className="min-w-0"><div className="mb-2 flex items-start justify-between gap-2 border-l-2 border-gold pl-3 text-sm"><div className="min-w-0"><span className="text-[10px] uppercase text-muted-foreground">{signal.mode === "in" ? "Projection en direct" : "Avant-match"}</span><p className="font-semibold text-diamond">{signal.label}</p></div><b className="shrink-0 font-mono text-lg text-gold">{pct(signal.probability)}</b></div><MatchCard m={signal.match} rank={i + 1} /></div>)}</div> : <p className="py-10 text-center text-sm text-muted-foreground">Aucune sélection admissible pour cette période. Aucune mise n’est nécessaire.</p>}
+          <p className="mt-5 text-xs leading-5 text-muted-foreground">Suivi actif lorsque cette page est ouverte : lecture toutes les 10 secondes en présence de matchs en direct, sinon 30 secondes. Reprise au retour sur la page ou après reconnexion. La source peut être retardée ; ce radar mesure des probabilités, pas une rentabilité vérifiée.</p>
+        </section>}
         {filter === "guide" && <section className="mx-auto mt-6 max-w-3xl space-y-6">
           <h2 className="flex items-center gap-2 font-display text-2xl text-gold"><BookOpen />Consignes & maîtrise du risque</h2>
           {[ ["01 · Lire les probabilités", "Le pourcentage 1X2 concerne la victoire ou le nul, pas le score exact. Un score à 15 % peut ne pas se produire dans environ 85 % des cas selon le modèle. Les catégories VIP et diamant ne sont pas des garanties."], ["02 · Comparer les cotes", "La fiche du match distingue l’ouverture et la dernière cote reçue. Une cote juste calculée n’est pas une cote proposée par un bookmaker. Vérifiez toujours les prix et le match sur 1xbet ; sa disponibilité n’est pas vérifiée ici."], ["03 · Distinguer avant-match et direct", "L’estimation figée reste séparée des projections en direct. Le verrouillage est propre à ce navigateur ; si vous arrivez après le coup d’envoi, aucune version avant-match vérifiée n’est disponible. Les alertes sont probabilistes, sans garantie de retour au score."], ["04 · Protéger votre argent", "Vous pouvez toujours ne pas parier. Fixez un budget que vous acceptez de perdre, n’empruntez jamais pour miser et ne tentez pas de récupérer une perte en augmentant vos mises. Les combinés cumulent le risque : une seule sélection perdante fait perdre le coupon."], ["05 · Connaître les limites", "Les données peuvent être retardées ou incomplètes. Les volumes d’argent, le catalogue 1xbet, les 100 millions de simulations et le consensus de neuf IA ne sont pas connectés. Les projections ne tiennent pas compte des cartons, des tirs ou des changements tactiques." ] ].map(([title, text]) => <div key={title} className="border-b border-border pb-5"><h3 className="font-display text-lg font-semibold">{title}</h3><p className="mt-2 text-sm leading-7 text-muted-foreground">{text}</p></div>)}
@@ -283,7 +308,7 @@ function Index() {
         {q.isLoading && <p className="mt-10 text-center text-muted-foreground">Chargement des matchs…</p>}
         {q.isError && <p role="alert" className="mt-10 text-center text-down">Chargement interrompu, nouvel essai automatique en cours.</p>}
         {q.data?.error && <p className="mt-10 text-center text-down">{q.data.error}</p>}
-        {!q.isLoading && filter !== "coupon" && filter !== "guide" && !shown.length && !q.data?.error && <p className="mt-10 text-center text-muted-foreground">Aucun match pour ce filtre.</p>}
+        {!q.isLoading && filter !== "coupon" && filter !== "guide" && filter !== "radar" && !shown.length && !q.data?.error && <p className="mt-10 text-center text-muted-foreground">Aucun match pour ce filtre.</p>}
 
         {filter !== "guide" && <section className="mt-5 grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Matchs classés par probabilité">{ranked.map((m, i) => <MatchCard key={m.id} m={m} rank={i + 1} />)}</section>}
 
