@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { parseMinute, projectLive, type Prediction } from "@/lib/predict";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { ArrowUpRight, BellRing, BookOpen, ShieldCheck, Trophy, Diamond, LockKeyhole, Radar, RefreshCw, WifiOff } from "lucide-react";
-import { rankMatches, comebackWatch } from "@/lib/match-insights";
+import { ArrowUpRight, BellRing, BookOpen, ShieldCheck, Trophy, Diamond, Crown, LockKeyhole, Radar, RefreshCw, WifiOff } from "lucide-react";
+import { rankMatches, comebackWatch, masterclassSelections } from "@/lib/match-insights";
 import { isFeedFresh, pollingDelay, scanMatches } from "@/lib/match-monitor";
 import { useMatchMonitor } from "@/hooks/use-match-monitor";
 const FootballScene = lazy(() => import("@/components/FootballScene"));
@@ -132,21 +132,22 @@ function MatchCard({ m, rank }: { m: Match; rank: number }) {
         {[m.home, m.away].map((team, i) => <div key={i} className={`flex min-w-0 flex-col items-center gap-2 text-center ${i === 1 ? "col-start-3 row-start-1" : ""}`}><div className="grid size-16 place-items-center rounded-full border border-diamond/30 bg-muted/40"><Logo src={team.logo} name={team.name} /></div><span className="min-h-10 text-sm font-semibold leading-5">{team.name}</span></div>)}
         <div className="col-start-2 row-start-1 text-center"><span className="text-[10px] text-muted-foreground">{live ? "Score actuel" : m.state === "post" ? "Score final" : "Coup d’envoi"}</span><div className="mt-2 font-display text-3xl font-bold">{m.state === "pre" ? fmtTime(m.date) : `${m.home.score ?? "–"} – ${m.away.score ?? "–"}`}</div><span className="text-[10px] text-muted-foreground">{m.state === "pre" ? "UTC+0" : "Résultat observé"}</span></div>
       </div>
-      <div className="relative mt-3 flex items-center justify-between border-y border-gold/30 py-3">
+      <div className="score-jewel relative mt-3 flex items-center justify-between">
         <div><div className="flex items-center gap-1 text-xs text-muted-foreground">{m.state !== "pre" && <LockKeyhole className="size-3" />}{lockedLabel}</div><div className="mt-1 flex items-baseline gap-2"><b className="font-display text-4xl text-gold">{p.exactScore[0]} – {p.exactScore[1]}</b><span className="font-mono text-xs text-gold">{pct(p.exactScoreProb)}</span></div></div>
-        <Diamond className={`size-8 ${p.tier === "diamond" ? "text-diamond" : "text-gold/60"}`} />
+        <div className="flex flex-col items-center gap-2"><Crown className="size-5 text-gold" /><Diamond className={`size-7 ${p.tier === "diamond" ? "text-diamond" : "text-gold/60"}`} /></div>
       </div>
       <div className="mt-3 flex items-center justify-between gap-3 text-sm"><span className="min-w-0 text-muted-foreground">Choix 1X2<br /><b className="text-foreground">{pickLabel}</b></span><b className="font-mono text-xl text-gold">{pct(p.confidence)}</b></div>
       <div className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-muted"><div className="bg-gold" style={{ width: pct(p.pHome) }} /><div className="bg-muted-foreground" style={{ width: pct(p.pDraw) }} /><div className="bg-diamond" style={{ width: pct(p.pAway) }} /></div>
       <div className="mt-1 flex justify-between font-mono text-[11px] text-muted-foreground"><span>1 {pct(p.pHome)}</span><span>X {pct(p.pDraw)}</span><span>2 {pct(p.pAway)}</span></div>
       <div className="mt-4 space-y-2">{p.picks.slice(0, 2).map(k => <div key={k.label} className="flex justify-between gap-2 text-xs"><span>{k.label}</span><b className="shrink-0 font-mono text-diamond">{pct(k.p)}</b></div>)}</div>
+      {live && <div className="mt-3 border-t border-live/30 pt-3"><div className="flex items-center justify-between text-xs"><span className="flex items-center gap-1 text-live"><span className="live-dot size-2 rounded-full bg-live" />Projection finale</span><b className="font-mono text-gold">{projectLive(p, Number(m.home.score ?? 0), Number(m.away.score ?? 0), parseMinute(m.clock, m.statusText)).finalScore.join(" – ")}</b></div><p className="mt-1 text-[11px] text-muted-foreground">Estimation distincte · détail dans Direct</p></div>}
       {watch && <div className="live-watch mt-3 border-l-2 border-gold bg-gold/10 p-2 text-xs"><b className="flex items-center gap-1 text-gold"><BellRing className="size-3" />Favori mené · retour possible</b><span className="text-muted-foreground">Victoire projetée {pct(watch.win)} · aucune garantie</span></div>}
       <Button variant="ghost" onClick={() => setOpen(true)} className="mt-4 w-full justify-between border-t border-border px-0 text-diamond">Fiche du match <ArrowUpRight className="size-4" /></Button>
     </article>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="match-detail max-h-[90dvh] w-[calc(100%-24px)] max-w-2xl overflow-y-auto rounded-lg p-5 sm:p-6">
         <DialogHeader className="pr-6"><LeagueBadge m={m} /><DialogTitle className="pt-3 font-display text-2xl leading-tight">{m.home.name} – {m.away.name}</DialogTitle><DialogDescription>{fmtDay(m.date.slice(0, 10), { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · {fmtTime(m.date)} GMT{m.venue && ` · ${m.venue}`}</DialogDescription></DialogHeader>
-        <Tabs defaultValue="prediction">
+        <Tabs defaultValue={live ? "live" : "prediction"}>
           <TabsList className="grid w-full grid-cols-3"><TabsTrigger value="prediction">Pronostics</TabsTrigger><TabsTrigger value="market">Cotes</TabsTrigger><TabsTrigger value="live" disabled={!live}>Direct</TabsTrigger></TabsList>
           <TabsContent value="prediction" className="space-y-4 pt-3">
             <div className="flex items-center justify-between border-b border-gold/30 pb-4"><div><div className="text-xs text-muted-foreground">{lockedLabel}</div><b className="font-display text-5xl text-gold">{p.exactScore[0]} – {p.exactScore[1]}</b></div><div className="text-right"><Diamond className="ml-auto size-7 text-diamond" /><b className="font-mono text-gold">{pct(p.exactScoreProb)}</b><p className="text-xs text-muted-foreground">Probabilité du score</p></div></div>
@@ -221,10 +222,10 @@ function Index() {
   const matchesWithScores = history.filter(m => m.home.score !== null && m.away.score !== null);
   const hits = history.filter((m) => m.home.score !== null && m.away.score !== null && Number(m.home.score) === m.prediction.exactScore[0] && Number(m.away.score) === m.prediction.exactScore[1]).length;
   const upcoming = matches.filter((m) => m.state === "pre");
-  const exactTop = [...upcoming].sort((a, b) => b.prediction.exactScoreProb - a.prediction.exactScoreProb).slice(0, 12);
+  const masterclass = useMemo(() => masterclassSelections(all), [all]);
   const coupons = useMemo(() => buildCoupons(upcoming), [upcoming]);
-  const shown = filter === "history" ? history : filter === "exact" ? exactTop : filter === "coupon" || filter === "radar" || filter === "guide" ? [] : matches.filter((m) => filter === "all" || (filter === "live" ? m.state === "in" : m.prediction.tier !== "standard"));
-  const ranked = useMemo(() => rankMatches(shown, filter === "exact"), [shown, filter]);
+  const shown = filter === "history" ? history : filter === "exact" ? masterclass.map(s => s.match) : filter === "coupon" || filter === "radar" || filter === "guide" ? [] : matches.filter((m) => filter === "all" || (filter === "live" ? m.state === "in" : m.prediction.tier !== "standard"));
+  const ranked = useMemo(() => filter === "exact" ? shown : rankMatches(shown), [shown, filter]);
   const alerts = live.flatMap(m => { const signal = comebackWatch(m); return signal ? [{ m, signal }] : []; });
   const fresh = isFeedFresh(q.data?.updatedAt, now, online, q.isError || !!q.data?.error);
   const signals = useMemo(() => scanMatches(all, fresh, radarMode), [all, fresh, radarMode]);
@@ -241,7 +242,7 @@ function Index() {
         </nav>
 
         <section className="pb-5 pt-1 text-center">
-          <div className="hidden sm:block"><ClientOnly><Suspense fallback={<div className="football-scene" />}><FootballScene /></Suspense></ClientOnly></div>
+          <div className="luxury-stage"><ClientOnly fallback={<div className="football-scene grid place-items-center font-display text-5xl text-gold">♛ STX</div>}><Suspense fallback={<div className="football-scene grid place-items-center font-display text-5xl text-gold">♛ STX</div>}><FootballScene /></Suspense></ClientOnly></div>
           <h1 className="font-display text-3xl font-extrabold md:text-5xl"><span className="text-gold-gradient">STX ScoreMaster</span></h1>
           <div className="royal-rule mx-auto mt-3 w-40" /><p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground">Matchs réels · heure GMT (Ouagadougou)</p>
         </section>
@@ -265,7 +266,7 @@ function Index() {
             ))}
           </div>
           <div className="mt-2 flex gap-2 overflow-x-auto whitespace-nowrap text-xs">
-            {([["all", `À venir & direct (${matches.length})`], ["radar", "◎ Radar"], ["live", `🔴 En direct (${live.length})`], ["vip", "👑 VIP & 💎"], ["exact", "🎯 Scores les plus probables"], ["coupon", "🎟 Coupon"], ["history", `📜 Historique (${history.length})`], ["guide", "Consignes"]] as const).map(([k, l]) => (
+            {([["all", `À venir & direct (${matches.length})`], ["vip", "👑 VIP & 💎"], ["exact", "💎 Masterclass"], ["live", `🔴 En direct (${live.length})`], ["radar", "◎ Radar"], ["coupon", "🎟 Coupon"], ["history", `📜 Historique (${history.length})`], ["guide", "Consignes"]] as const).map(([k, l]) => (
               <Button variant="ghost" size="sm" key={k} aria-pressed={filter === k} onClick={() => setFilter(k)} className={`rounded-full px-3 py-1.5 ${filter === k ? "btn-gold" : "bg-muted text-muted-foreground"}`}>{l}</Button>
             ))}
             {q.isFetching && <span className="ml-auto self-center text-muted-foreground">Sync…</span>}
@@ -275,7 +276,8 @@ function Index() {
         <h2 className="mt-6 font-display text-lg capitalize text-gold">{fmtDay(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h2>
         {filter === "history" && history.length > 0 && <p className="mt-1 text-sm text-muted-foreground">Correspondances avec l’estimation recalculée : <b className="text-up">{hits}</b> / {matchesWithScores.length} · pas un bilan de pronostics archivés</p>}
 
-        {filter !== "guide" && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>{filter === "radar" ? "Classement par probabilité du pari retenu" : filter === "exact" ? "Classement par probabilité du score exact" : "Classement par probabilité 1X2 décroissante"}</span><span>{q.data?.updatedAt ? `Consultation à ${fmtTime(q.data.updatedAt)} GMT` : ""}</span></div>}
+        {filter !== "guide" && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>{filter === "radar" || filter === "exact" ? "Classement par probabilité du pari retenu" : "Classement par probabilité 1X2 décroissante"}</span><span>{q.data?.updatedAt ? `Consultation à ${fmtTime(q.data.updatedAt)} GMT` : ""}</span></div>}
+        {filter === "exact" && <section className="mt-5" aria-label="Masterclass"><div className="flex items-center gap-3 border-b border-gold/40 pb-3"><Crown className="size-7 text-gold" /><h2 className="font-display text-2xl font-bold text-gold">Masterclass</h2><Diamond className="ml-auto size-6 text-diamond" /></div><p className="mt-3 text-xs leading-5 text-muted-foreground">Avant-match · tous les paris estimés à 70 % ou plus, avec cotes ESPN disponibles. Probabilité du score exact affichée séparément ; aucun pari sans risque.</p>{!fresh ? <p className="py-8 text-sm text-gold">Masterclass en attente de données fraîches et complètes.</p> : <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{masterclass.map((s, i) => <div key={s.match.id} className="min-w-0"><div className="mb-3 divide-y divide-border border-l-2 border-gold pl-3">{s.picks.map(k => <div key={k.label} className="flex justify-between gap-3 py-2 text-xs"><span>{k.label}</span><b className="shrink-0 font-mono text-gold">{pct(k.p)}</b></div>)}</div><MatchCard m={s.match} rank={i + 1} /></div>)}</div>}</section>}
         {alerts.length > 0 && (filter === "all" || filter === "live") && fresh && <aside aria-live="polite" className="mt-4 space-y-2">{alerts.map(({m, signal}) => <div key={`${m.id}-${m.home.score}-${m.away.score}`} className="live-watch flex gap-3 rounded-lg border border-gold/50 bg-gold/10 p-3 text-sm"><BellRing className="size-5 shrink-0 text-gold" /><div><b className="text-gold">{signal.team} est mené · {signal.minute}′</b><p className="mt-1 text-xs text-muted-foreground">Retour possible selon le modèle : victoire {pct(signal.win)}, nul ou victoire {pct(signal.avoidLoss)}. Ce n’est pas un conseil de mise.</p></div></div>)}</aside>}
         {filter === "radar" && <section className="mt-5" aria-label="Radar des sélections">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4"><h2 className="flex items-center gap-2 font-display text-2xl text-gold"><Radar className="size-6 text-diamond" />Radar des sélections</h2><div className="flex gap-1" role="group" aria-label="Période du radar">{([["all", "Tous"], ["pre", "Avant-match"], ["in", "Direct"]] as const).map(([mode, label]) => <Button key={mode} variant={radarMode === mode ? "default" : "ghost"} size="sm" aria-pressed={radarMode === mode} onClick={() => setRadarMode(mode)}>{label}</Button>)}</div></div>
@@ -310,7 +312,7 @@ function Index() {
         {q.data?.error && <p className="mt-10 text-center text-down">{q.data.error}</p>}
         {!q.isLoading && filter !== "coupon" && filter !== "guide" && filter !== "radar" && !shown.length && !q.data?.error && <p className="mt-10 text-center text-muted-foreground">Aucun match pour ce filtre.</p>}
 
-        {filter !== "guide" && <section className="mt-5 grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Matchs classés par probabilité">{ranked.map((m, i) => <MatchCard key={m.id} m={m} rank={i + 1} />)}</section>}
+        {filter !== "guide" && filter !== "exact" && <section className="mt-5 grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Matchs classés par probabilité">{ranked.map((m, i) => <MatchCard key={m.id} m={m} rank={i + 1} />)}</section>}
 
         <footer className="mt-16 border-t pt-6 text-center text-xs text-muted-foreground">
           <p>Les pronostics sont des estimations statistiques, pas des garanties. Pariez de façon responsable (18+).</p>

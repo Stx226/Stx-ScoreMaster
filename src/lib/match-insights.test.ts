@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Match } from "./matches.functions";
 import { predict } from "./predict";
-import { comebackWatch, rankMatches } from "./match-insights";
+import { comebackWatch, rankMatches, masterclassSelections } from "./match-insights";
 
 const team = { name: "Équipe", short: "EQ", logo: null, color: null, record: null, score: "0" };
 const fixture = (id: string, confidence: number): Match => ({ id, date: "2026-11-07T15:00:00Z", league: "Ligue 1", state: "pre", clock: "", statusText: "", home: team, away: team, venue: null, hasOdds: true, odds: null, movement: null, prediction: { ...predict({}), confidence } });
@@ -35,4 +35,25 @@ describe("comeback watch", () => {
     expect(comebackWatch({ ...fav, state: "post" })).toBeNull();
   });
   it("does not signal a weak favourite", () => expect(comebackWatch({ ...fav, prediction: { ...fav.prediction, confidence: 0.59 } })).toBeNull());
+});
+
+describe("Masterclass", () => {
+  const selected = (id: string, p: number) => ({ ...fixture(id, 0.65), prediction: { ...fixture(id, 0.65).prediction, picks: [{ label: "Double chance 1X", p }, { label: "Plus de 0,5 but", p: 0.69 }] } });
+  it("keeps every eligible match instead of truncating to twelve", () => {
+    expect(masterclassSelections(Array.from({ length: 25 }, (_, i) => selected(String(i), 0.8)))).toHaveLength(25);
+  });
+  it("orders by the retained market probability, not the exact score", () => {
+    const a = selected("a", 0.75), b = selected("b", 0.9);
+    a.prediction.exactScoreProb = 0.3; b.prediction.exactScoreProb = 0.1;
+    expect(masterclassSelections([a, b]).map(x => x.match.id)).toEqual(["b", "a"]);
+  });
+  it("excludes live, finished and matches without odds", () => {
+    expect(masterclassSelections([{ ...selected("a", 0.8), state: "in" }, { ...selected("b", 0.8), state: "post" }, { ...selected("c", 0.8), hasOdds: false }])).toEqual([]);
+  });
+  it("keeps all markets at seventy percent or above without modifying predictions", () => {
+    const m = selected("a", 0.7); m.prediction.picks.push({ label: "BTTS non", p: 0.85 });
+    const before = JSON.stringify(m);
+    expect(masterclassSelections([m])[0]?.picks.map(x => x.p)).toEqual([0.85, 0.7]);
+    expect(JSON.stringify(m)).toBe(before);
+  });
 });
