@@ -1,7 +1,7 @@
 # Améliorations
-- [ ] Rétablir le décor couronné 3D, le ballon doré et le mouvement de pièces et diamants sur téléphone et ordinateur.
-- [ ] Transformer les scores probables en Masterclass avec toutes les sélections admissibles, classées par probabilité.
-- [ ] Coordonner le direct sans modifier le pronostic figé et vérifier les parcours.
+- [x] Rétablir le décor couronné 3D, le ballon doré et le mouvement de pièces et diamants sur téléphone et ordinateur.
+- [x] Transformer les scores probables en Masterclass avec toutes les sélections admissibles, classées par probabilité.
+- [x] Coordonner le direct sans modifier le pronostic figé et vérifier les parcours.
 - [x] Ajouter un radar automatique avant-match/direct avec contrôle de fraîcheur et reprise après coupure.
 - [x] Vérifier le radar, les fiches et la présentation sur téléphone.
 - [x] Coordonner les cartes, logos de compétition, typographie et fiches détaillées.
