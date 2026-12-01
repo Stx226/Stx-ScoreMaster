@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { competitionName, isExcludedCompetition } from "./competitions";
 import { z } from "zod";
 import { americanToProb, predict, type Prediction } from "./predict";
+import { mergeSnapshots, type SnapshotRow } from "./snapshots";
+import type { Json } from "@/integrations/supabase/types";
 
 export type Team = { name: string; short: string; logo: string | null; color: string | null; record: string | null; score: string | null };
 export type Match = {
@@ -108,5 +110,21 @@ export const getMatches = createServerFn({ method: "GET" })
         }
       }
     } catch { /* Logos must never prevent match data from rendering. */ }
-    return { matches, error: failures === results.length ? "Source indisponible, nouvel essai automatique…" : failures ? "Couverture partielle : une source est momentanément indisponible." : null, updatedAt: new Date().toISOString() };
+    // Shared freeze stored in the database: identical for every visitor.
+    let stored = matches;
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const ids = matches.map(m => m.id);
+      if (ids.length) {
+        const { data: rows, error } = await supabaseAdmin.from("prediction_snapshots").select("*").in("match_id", ids);
+        if (error) throw error;
+        const merged = mergeSnapshots(matches, (rows ?? []) as unknown as SnapshotRow[]);
+        stored = merged.matches;
+        if (merged.writes.length) {
+          const { error: writeError } = await supabaseAdmin.from("prediction_snapshots").upsert(merged.writes.map(w => ({ ...w, prediction: w.prediction as unknown as Json, updated_at: new Date().toISOString() })));
+          if (writeError) console.warn("Snapshot write failed", writeError.message);
+        }
+      }
+    } catch (e) { console.warn("Snapshot storage unavailable", e instanceof Error ? e.message : e); }
+    return { matches: stored, error: failures === results.length ? "Source indisponible, nouvel essai automatique…" : failures ? "Couverture partielle : une source est momentanément indisponible." : null, updatedAt: new Date().toISOString() };
   });

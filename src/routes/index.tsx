@@ -74,7 +74,8 @@ function useLockedPredictions(raw: Match[]) {
   }, [raw]);
   return useMemo(() => raw.map((m) => {
     const saved = store[m.id];
-    return m.state !== "pre" && saved ? { ...m, prediction: saved.p, observedPre: !!saved.observedPre } : m;
+    if (m.state === "pre" || m.observedPre !== undefined) return m; // shared database freeze wins
+    return saved ? { ...m, prediction: saved.p, observedPre: !!saved.observedPre } : m;
   }), [raw, store]);
 }
 
@@ -122,8 +123,9 @@ function MatchCard({ m, rank }: { m: Match; rank: number }) {
   const pickLabel = p.pick === "1" ? m.home.name : p.pick === "2" ? m.away.name : "Match nul";
   const lockedLabel = m.state === "pre" ? "Score exact estimé" : m.observedPre ? "Avant-match verrouillé" : "Estimation initiale figée";
   return <>
-    <article className="match-sheet relative flex flex-col overflow-hidden p-4" data-tier={p.tier} data-confidence={p.confidence}>
-      <header className="flex items-start justify-between gap-2"><LeagueBadge m={m} /><span className="shrink-0 font-mono text-xs text-muted-foreground">#{rank.toString().padStart(2, "0")}</span></header>
+    <article className="match-sheet relative isolate flex flex-col overflow-hidden p-4" data-tier={p.tier} data-confidence={p.confidence}>
+      <div aria-hidden className="match-backdrop">{[m.home, m.away].map((t, i) => <span key={i} style={{ backgroundColor: t.color ?? undefined }}>{t.logo && <img src={t.logo} alt="" loading="lazy" />}</span>)}</div>
+      <header className="flex items-start justify-between gap-2"><LeagueBadge m={m} /><span className="flex shrink-0 items-center gap-2"><Confidence p={p.confidence} /><span className="font-mono text-xs text-muted-foreground">#{rank.toString().padStart(2, "0")}</span></span></header>
       <div className="mt-3 flex items-center justify-between border-b border-border pb-3 text-xs text-muted-foreground">
         <span>{fmtDay(m.date.slice(0, 10), { day: "numeric", month: "long" })} · {fmtTime(m.date)} GMT</span>
         <span className={live ? "flex items-center gap-1 font-bold text-live" : "text-gold"}>{live && <span className="live-dot size-2 rounded-full bg-live" />}{live ? `${m.clock} · Direct` : m.state === "post" ? "Terminé" : p.tier === "diamond" ? "💎 Sélection" : p.tier === "vip" ? "👑 VIP" : "À venir"}</span>
@@ -155,7 +157,8 @@ function MatchCard({ m, rank }: { m: Match; rank: number }) {
             <h3 className="font-display font-semibold text-gold">Tous les paris retenus</h3><div className="divide-y divide-border">{p.picks.map(k => <div key={k.label} className="flex justify-between gap-3 py-2 text-sm"><span>{k.label}</span><b className="font-mono text-diamond">{pct(k.p)}</b></div>)}</div>
             <h3 className="font-display font-semibold text-gold">Autres scores possibles</h3><div className="grid grid-cols-3 gap-2">{p.cover.map(c => <Stat key={c.score.join()} k={`${c.score[0]} – ${c.score[1]}`} v={pct(c.p)} />)}</div>
             <div className="grid grid-cols-2 gap-2"><Stat k="Buts attendus domicile" v={p.lambdaHome.toFixed(2)} /><Stat k="Buts attendus extérieur" v={p.lambdaAway.toFixed(2)} /><Stat k="Plus de 2,5 buts" v={pct(p.over25)} /><Stat k="Les deux marquent" v={pct(p.btts)} /></div>
-            <p className="text-xs leading-relaxed text-muted-foreground">Modèle statistique de Poisson, alimenté par les cotes disponibles ou les bilans des équipes. Pas de certitude, ni de simulation ou de vote d’IA indépendant exécuté. {m.state !== "pre" && !m.observedPre && "Aucun pronostic observé avant le coup d’envoi dans ce navigateur : cette estimation figée n’est pas un historique vérifié."}</p>
+            <div className="border-l-2 border-diamond pl-3 text-xs text-muted-foreground"><b className="text-foreground">Corners, cartons, fautes, touches et 6 mètres</b><p className="mt-1">Non affichés : la source gratuite ne fournit pas les tendances de ces statistiques pour les deux équipes. Aucun chiffre n’est inventé.</p></div>
+            <p className="text-xs leading-relaxed text-muted-foreground">Modèle statistique de Poisson, alimenté par les cotes disponibles ou les bilans des équipes. Pronostic enregistré dans la base du site et figé au coup d’envoi pour tous les visiteurs. Pas de certitude, ni de simulation ou de vote d’IA indépendant exécuté. {m.state !== "pre" && !m.observedPre && "Ce match a été vu pour la première fois après le coup d’envoi : cette estimation n’est pas un pronostic d’avant-match archivé."}</p>
           </TabsContent>
           <TabsContent value="market" className="space-y-4 pt-3">
             <div><h3 className="font-display text-lg text-gold">Cotes du marché 1X2</h3><p className="mt-1 text-xs text-muted-foreground">Source : ESPN{m.oddsProvider ? ` · ${m.oddsProvider}` : ""}. Dernières cotes transmises, pas nécessairement des cotes en direct.</p></div>
@@ -192,6 +195,11 @@ function buildCoupons(ms: Match[]) {
   return [make("🛡 Sélection prudente", 0.8, 2, 4), make("⚖️ Coupon équilibré", 0.7, 5, 6), make("💎 Grosse cote", 0.6, 20, 10)];
 }
 
+function Confidence({ p }: { p: number }) {
+  const [label, cls] = p >= 0.7 ? ["Élevé", "btn-gold"] : p >= 0.55 ? ["Moyen", "bg-diamond/20 text-diamond"] : ["À surveiller", "bg-muted text-muted-foreground"];
+  return <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${cls}`}>{label}</span>;
+}
+
 function Stat({ k, v }: { k: string; v: string }) {
   return <div className="rounded-lg bg-muted/50 p-2"><div className="text-muted-foreground">{k}</div><div className="font-mono font-bold">{v}</div></div>;
 }
@@ -221,8 +229,8 @@ function Index() {
   const history = all.filter((m) => m.state === "post");
   const matches = all.filter((m) => m.state !== "post");
   const live = matches.filter((m) => m.state === "in");
-  const matchesWithScores = history.filter(m => m.home.score !== null && m.away.score !== null);
-  const hits = history.filter((m) => m.home.score !== null && m.away.score !== null && Number(m.home.score) === m.prediction.exactScore[0] && Number(m.away.score) === m.prediction.exactScore[1]).length;
+  const matchesWithScores = history.filter(m => m.observedPre && m.home.score !== null && m.away.score !== null);
+  const hits = matchesWithScores.filter((m) => m.home.score !== null && m.away.score !== null && Number(m.home.score) === m.prediction.exactScore[0] && Number(m.away.score) === m.prediction.exactScore[1]).length;
   const upcoming = matches.filter((m) => m.state === "pre");
   const masterclass = useMemo(() => masterclassSelections(all), [all]);
   const coupons = useMemo(() => buildCoupons(upcoming), [upcoming]);
@@ -238,27 +246,8 @@ function Index() {
     <div className="relative min-h-screen">
 
       <div className="relative mx-auto max-w-6xl px-4 pb-16">
-        <nav className="flex items-center justify-between py-5">
-          <div className="font-display text-2xl font-extrabold tracking-[0.3em] text-gold-gradient">STX<span className="ml-2 text-xs tracking-widest text-muted-foreground">SCOREMASTER</span></div>
-          <a href={WHATSAPP} target="_blank" rel="noreferrer" className="btn-royal rounded-full px-4 py-2 text-sm font-bold">👑 Accès VIP</a>
-        </nav>
-
-        <section className="pb-5 pt-1 text-center">
-          <div className="luxury-stage"><ClientOnly fallback={<div className="football-scene grid place-items-center font-display text-5xl text-gold">♛ STX</div>}><Suspense fallback={<div className="football-scene grid place-items-center font-display text-5xl text-gold">♛ STX</div>}><FootballScene /></Suspense></ClientOnly></div>
-          <h1 className="font-display text-3xl font-extrabold md:text-5xl"><span className="text-gold-gradient">STX ScoreMaster</span></h1>
-          <div className="royal-rule mx-auto mt-3 w-40" /><p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground">Matchs réels · heure GMT (Ouagadougou)</p>
-        </section>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-3 text-xs" role="status">
-          <div className="flex items-center gap-2"><span className={`size-2 rounded-full ${fresh ? "bg-up" : "bg-gold"}`} />
-            <span className={fresh ? "text-up" : "text-gold"}>{!online ? "Hors connexion" : q.isLoading ? "Connexion à ESPN…" : fresh ? "Suivi automatique actif" : "Radar en attente de données fiables"}</span>
-          </div>
-          <div className="flex items-center gap-2 text-muted-foreground">{age !== null && <span>Dernière lecture : {age < 60 ? `${age} s` : `${Math.floor(age / 60)} min`}</span>}
-            <Button size="icon" variant="ghost" aria-label="Actualiser les matchs" title="Actualiser les matchs" disabled={!online || q.isFetching} onClick={() => { void q.refetch(); }}><RefreshCw className={`size-4 ${q.isFetching ? "animate-spin motion-reduce:animate-none" : ""}`} /></Button>
-          </div>
-        </div>
-
-        <div className="sticky top-0 z-10 -mx-4 bg-background/80 px-4 py-3 backdrop-blur">
+        <div className="top-menu sticky top-0 z-20 -mx-4 px-4 py-3">
+          <div className="mb-2 flex items-center justify-between"><div className="font-display text-xl font-extrabold tracking-[0.3em] text-gold-gradient">STX<span className="ml-2 text-[10px] tracking-widest text-muted-foreground">SCOREMASTER</span></div><a href={WHATSAPP} target="_blank" rel="noreferrer" className="btn-royal rounded-full px-3 py-1.5 text-xs font-bold">👑 VIP</a></div>
           <div className="flex gap-2 overflow-x-auto pb-1">
             {days.map((d) => (
               <Button variant="ghost" key={d} onClick={() => setDate(d)} aria-pressed={d === date} className={`h-auto flex-col gap-0 shrink-0 rounded-lg border px-3 py-2 text-center ${d === date ? "btn-gold border-transparent" : "card-lux"}`}>
@@ -275,21 +264,41 @@ function Index() {
           </div>
         </div>
 
+        <section className="pb-5 pt-1 text-center">
+          <div className="luxury-stage"><ClientOnly fallback={<div className="football-scene grid place-items-center font-display text-5xl text-gold">♛ STX</div>}><Suspense fallback={<div className="football-scene grid place-items-center font-display text-5xl text-gold">♛ STX</div>}><FootballScene /></Suspense></ClientOnly></div>
+          <h1 className="font-display text-3xl font-extrabold md:text-5xl"><span className="text-gold-gradient">STX ScoreMaster</span></h1>
+          <div className="royal-rule mx-auto mt-3 w-40" /><p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground">Matchs réels · heure GMT (Ouagadougou)</p>
+        </section>
+
+        <section className="vip-panel mt-2 grid gap-4 rounded-2xl p-5 sm:grid-cols-[1fr_auto] sm:items-center" aria-label="Accès VIP">
+          <div><p className="flex items-center gap-2 font-display text-xl font-bold text-gold"><Crown className="size-5" />Rejoins STX EMPIRE – Accès VIP 33 jours</p>
+            <ul className="mt-2 grid gap-1 text-xs text-muted-foreground sm:grid-cols-2"><li>💎 Sélections Masterclass du jour</li><li>🎟 Coupons sûr, équilibré et grosse cote</li><li>◎ Radar avant-match et direct</li><li>👑 Suivi WhatsApp personnalisé</li></ul></div>
+          <div className="text-center"><div className="font-display text-3xl font-extrabold text-gold-gradient">22 000 FCFA</div><div className="text-xs text-muted-foreground">33 jours · WhatsApp / Orange Money</div><a href={WHATSAPP} target="_blank" rel="noreferrer" className="btn-gold mt-2 inline-block rounded-full px-5 py-2 text-sm font-bold">+226 74 82 33 24</a></div>
+        </section>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-3 text-xs" role="status">
+          <div className="flex items-center gap-2"><span className={`size-2 rounded-full ${fresh ? "bg-up" : "bg-gold"}`} />
+            <span className={fresh ? "text-up" : "text-gold"}>{!online ? "Hors connexion" : q.isLoading ? "Connexion à ESPN…" : fresh ? "Suivi automatique actif" : "Radar en attente de données fiables"}</span>
+          </div>
+          <div className="flex items-center gap-2 text-muted-foreground">{age !== null && <span>Dernière lecture : {age < 60 ? `${age} s` : `${Math.floor(age / 60)} min`}</span>}
+            <Button size="icon" variant="ghost" aria-label="Actualiser les matchs" title="Actualiser les matchs" disabled={!online || q.isFetching} onClick={() => { void q.refetch(); }}><RefreshCw className={`size-4 ${q.isFetching ? "animate-spin motion-reduce:animate-none" : ""}`} /></Button>
+          </div>
+        </div>
+
         <h2 className="mt-6 font-display text-lg capitalize text-gold">{fmtDay(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h2>
-        {filter === "history" && history.length > 0 && <p className="mt-1 text-sm text-muted-foreground">Correspondances avec l’estimation recalculée : <b className="text-up">{hits}</b> / {matchesWithScores.length} · pas un bilan de pronostics archivés</p>}
+        {filter === "history" && history.length > 0 && <p className="mt-1 text-sm text-muted-foreground">Bilan archivé des scores exacts : <b className="text-up">{hits}</b> / {matchesWithScores.length} · pronostics enregistrés avant le coup d’envoi</p>}
 
         {filter !== "guide" && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>{filter === "radar" || filter === "exact" ? "Classement par probabilité du pari retenu" : "Classement par probabilité 1X2 décroissante"}</span><span>{q.data?.updatedAt ? `Consultation à ${fmtTime(q.data.updatedAt)} GMT` : ""}</span></div>}
         {filter === "exact" && <section className="mt-5" aria-label="Masterclass"><div className="flex items-center gap-3 border-b border-gold/40 pb-3"><Crown className="size-7 text-gold" /><h2 className="font-display text-2xl font-bold text-gold">Masterclass</h2><Diamond className="ml-auto size-6 text-diamond" /></div><p className="mt-3 text-xs leading-5 text-muted-foreground">Avant-match · tous les paris estimés à 70 % ou plus, avec cotes ESPN disponibles. Probabilité du score exact affichée séparément ; aucun pari sans risque.</p>{!fresh && <p className="mt-4 rounded-md border border-gold/40 bg-gold/10 px-3 py-2 text-xs text-gold">Mise à jour en cours : dernières sélections conservées.</p>}{masterclass.length === 0 ? <p className="py-8 text-sm text-muted-foreground">Aucune sélection admissible pour le moment.</p> : <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{masterclass.map((s, i) => <div key={s.match.id} className="min-w-0"><div className="mb-3 divide-y divide-border border-l-2 border-gold pl-3">{s.picks.map(k => <div key={k.label} className="flex justify-between gap-3 py-2 text-xs"><span>{k.label}</span><b className="shrink-0 font-mono text-gold">{pct(k.p)}</b></div>)}</div><MatchCard m={s.match} rank={i + 1} /></div>)}</div>}</section>}
         {alerts.length > 0 && (filter === "all" || filter === "live") && fresh && <aside aria-live="polite" className="mt-4 space-y-2">{alerts.map(({m, signal}) => <div key={`${m.id}-${m.home.score}-${m.away.score}`} className="live-watch flex gap-3 rounded-lg border border-gold/50 bg-gold/10 p-3 text-sm"><BellRing className="size-5 shrink-0 text-gold" /><div><b className="text-gold">{signal.team} est mené · {signal.minute}′</b><p className="mt-1 text-xs text-muted-foreground">Retour possible selon le modèle : victoire {pct(signal.win)}, nul ou victoire {pct(signal.avoidLoss)}. Ce n’est pas un conseil de mise.</p></div></div>)}</aside>}
         {filter === "radar" && <section className="mt-5" aria-label="Radar des sélections">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4"><h2 className="flex items-center gap-2 font-display text-2xl text-gold"><Radar className="size-6 text-diamond" />Radar des sélections</h2><div className="flex gap-1" role="group" aria-label="Période du radar">{([["all", "Tous"], ["pre", "Avant-match"], ["in", "Direct"]] as const).map(([mode, label]) => <Button key={mode} variant={radarMode === mode ? "default" : "ghost"} size="sm" aria-pressed={radarMode === mode} onClick={() => setRadarMode(mode)}>{label}</Button>)}</div></div>
-          <p className="mt-3 text-xs leading-5 text-muted-foreground">Probabilités estimées ≥ 70 % · cotes disponibles sur ESPN · aucun gain garanti. Les prix des paris BTTS, double chance et buts ne sont pas fournis. En direct, le pronostic doit avoir été observé avant le coup d’envoi dans ce navigateur.</p>
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">Probabilités estimées ≥ 70 % · cotes disponibles sur ESPN · aucun gain garanti. Les prix des paris BTTS, double chance et buts ne sont pas fournis. En direct, le pronostic doit avoir été enregistré avant le coup d’envoi.</p>
           {!fresh ? <div className="flex items-center gap-3 border-y border-border py-8 text-sm text-gold"><WifiOff className="size-5 shrink-0" />Sélections suspendues : données absentes, anciennes, partielles ou connexion interrompue.</div> : signals.length ? <div className="mt-5 grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">{signals.slice(0, 18).map((signal, i) => <div key={signal.match.id} className="min-w-0"><div className="mb-2 flex items-start justify-between gap-2 border-l-2 border-gold pl-3 text-sm"><div className="min-w-0"><span className="text-[10px] uppercase text-muted-foreground">{signal.mode === "in" ? "Projection en direct" : "Avant-match"}</span><p className="font-semibold text-diamond">{signal.label}</p></div><b className="shrink-0 font-mono text-lg text-gold">{pct(signal.probability)}</b></div><MatchCard m={signal.match} rank={i + 1} /></div>)}</div> : <p className="py-10 text-center text-sm text-muted-foreground">Aucune sélection admissible pour cette période. Aucune mise n’est nécessaire.</p>}
           <p className="mt-5 text-xs leading-5 text-muted-foreground">Suivi actif lorsque cette page est ouverte : lecture toutes les 10 secondes en présence de matchs en direct, sinon 30 secondes. Reprise au retour sur la page ou après reconnexion. La source peut être retardée ; ce radar mesure des probabilités, pas une rentabilité vérifiée.</p>
         </section>}
         {filter === "guide" && <section className="mx-auto mt-6 max-w-3xl space-y-6">
           <h2 className="flex items-center gap-2 font-display text-2xl text-gold"><BookOpen />Consignes & maîtrise du risque</h2>
-          {[ ["01 · Lire les probabilités", "Le pourcentage 1X2 concerne la victoire ou le nul, pas le score exact. Un score à 15 % peut ne pas se produire dans environ 85 % des cas selon le modèle. Les catégories VIP et diamant ne sont pas des garanties."], ["02 · Comparer les cotes", "La fiche du match distingue l’ouverture et la dernière cote reçue. Une cote juste calculée n’est pas une cote proposée par un bookmaker. Vérifiez toujours les prix et le match sur 1xbet ; sa disponibilité n’est pas vérifiée ici."], ["03 · Distinguer avant-match et direct", "L’estimation figée reste séparée des projections en direct. Le verrouillage est propre à ce navigateur ; si vous arrivez après le coup d’envoi, aucune version avant-match vérifiée n’est disponible. Les alertes sont probabilistes, sans garantie de retour au score."], ["04 · Protéger votre argent", "Vous pouvez toujours ne pas parier. Fixez un budget que vous acceptez de perdre, n’empruntez jamais pour miser et ne tentez pas de récupérer une perte en augmentant vos mises. Les combinés cumulent le risque : une seule sélection perdante fait perdre le coupon."], ["05 · Connaître les limites", "Les données peuvent être retardées ou incomplètes. Les volumes d’argent, le catalogue 1xbet, les 100 millions de simulations et le consensus de neuf IA ne sont pas connectés. Les projections ne tiennent pas compte des cartons, des tirs ou des changements tactiques." ] ].map(([title, text]) => <div key={title} className="border-b border-border pb-5"><h3 className="font-display text-lg font-semibold">{title}</h3><p className="mt-2 text-sm leading-7 text-muted-foreground">{text}</p></div>)}
+          {[ ["01 · Lire les probabilités", "Le pourcentage 1X2 concerne la victoire ou le nul, pas le score exact. Un score à 15 % peut ne pas se produire dans environ 85 % des cas selon le modèle. Les catégories VIP et diamant ne sont pas des garanties."], ["02 · Comparer les cotes", "La fiche du match distingue l’ouverture et la dernière cote reçue. Une cote juste calculée n’est pas une cote proposée par un bookmaker. Vérifiez toujours les prix et le match sur 1xbet ; sa disponibilité n’est pas vérifiée ici."], ["03 · Distinguer avant-match et direct", "L’estimation figée reste séparée des projections en direct. Le pronostic est enregistré dans la base du site et figé au coup d’envoi, identique pour tous les visiteurs ; un match découvert après le coup d’envoi n’a pas de version avant-match archivée. Les alertes sont probabilistes, sans garantie de retour au score."], ["04 · Protéger votre argent", "Vous pouvez toujours ne pas parier. Fixez un budget que vous acceptez de perdre, n’empruntez jamais pour miser et ne tentez pas de récupérer une perte en augmentant vos mises. Les combinés cumulent le risque : une seule sélection perdante fait perdre le coupon."], ["05 · Connaître les limites", "Les données peuvent être retardées ou incomplètes. Les volumes d’argent, le catalogue 1xbet, les 100 millions de simulations et le consensus de neuf IA ne sont pas connectés. Les projections ne tiennent pas compte des cartons, des tirs ou des changements tactiques." ] ].map(([title, text]) => <div key={title} className="border-b border-border pb-5"><h3 className="font-display text-lg font-semibold">{title}</h3><p className="mt-2 text-sm leading-7 text-muted-foreground">{text}</p></div>)}
           <p className="flex items-start gap-2 text-sm text-diamond"><ShieldCheck className="size-5 shrink-0" />Réservé aux adultes de 18 ans et plus. Si le jeu devient difficile à contrôler, arrêtez et sollicitez une aide locale spécialisée.</p>
         </section>}
 
