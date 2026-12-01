@@ -297,3 +297,7 @@ body { background: var(--page-background); background-attachment: fixed; letter-
 .live-watch { animation: watch-entry .7s ease-out 2; }
 @keyframes watch-entry { 50% { border-color: var(--gold); box-shadow: 0 0 0 3px color-mix(in oklch, var(--gold) 20%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .live-watch { animation: none; } }
+
+.match-sheet { transition: transform .3s ease, box-shadow .3s ease; overflow-anchor: none; }
+@media (hover: hover) { .match-sheet:hover { transform: translateY(-3px); box-shadow: 0 22px 44px -22px color-mix(in oklch, var(--gold) 45%, transparent); } }
+.football-scene { filter: drop-shadow(0 18px 30px color-mix(in oklch, var(--gold) 25%, transparent)); }
