@@ -20,3 +20,4 @@
 - Automatic monitoring is browser-scoped with connection-aware polling and bounded backoff; never describe it as a persistent background worker or a verified profitable betting service.
 - Keep Masterclass eligibility and ranking in match-insights; show every qualifying market without treating exact-score probability as market confidence.
 - Use one client-only decorative canvas with a bundled typeface and bounded objects; motion preferences pause animation without affecting predictions.
+- Persist pre-match predictions server-side in `prediction_snapshots` (service role only, merged by the pure `snapshots` module) so the kickoff freeze and archived history are identical for every visitor; storage failures must never block match data.

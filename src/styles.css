@@ -301,3 +301,32 @@ body { background: var(--page-background); background-attachment: fixed; letter-
 .match-sheet { transition: transform .3s ease, box-shadow .3s ease; overflow-anchor: none; }
 @media (hover: hover) { .match-sheet:hover { transform: translateY(-3px); box-shadow: 0 22px 44px -22px color-mix(in oklch, var(--gold) 45%, transparent); } }
 .football-scene { filter: drop-shadow(0 18px 30px color-mix(in oklch, var(--gold) 25%, transparent)); }
+
+/* Bleu impérial diamant massif, touches d'or */
+:root {
+  --background: oklch(0.22 0.13 262);
+  --foreground: oklch(0.97 0.015 250);
+  --card: oklch(0.27 0.14 262);
+  --muted: oklch(0.32 0.12 262);
+  --muted-foreground: oklch(0.85 0.04 250);
+  --border: oklch(0.8 0.09 250 / 28%);
+  --primary-foreground: oklch(0.2 0.1 262);
+  --gold: oklch(0.86 0.16 88);
+  --gold-deep: oklch(0.66 0.14 75);
+  --diamond: oklch(0.9 0.08 230);
+  --royal: oklch(0.45 0.2 264);
+  --royal-deep: oklch(0.3 0.16 264);
+  --sheet-background: linear-gradient(150deg, oklch(0.32 0.16 262 / 94%), oklch(0.22 0.13 264 / 96%));
+  --page-background: radial-gradient(ellipse 80% 50% at 50% -5%, oklch(0.5 0.2 258), transparent 65%), radial-gradient(ellipse 40% 30% at 100% 40%, oklch(0.86 0.16 88 / 14%), transparent 70%), linear-gradient(180deg, oklch(0.3 0.17 262), oklch(0.2 0.13 264) 50%, oklch(0.15 0.1 266));
+}
+.top-menu { background: color-mix(in oklch, var(--background) 88%, transparent); backdrop-filter: blur(14px); border-bottom: 1px solid color-mix(in oklch, var(--gold) 35%, transparent); box-shadow: 0 10px 30px -18px oklch(0 0 0 / 70%); }
+.vip-panel { background: linear-gradient(135deg, color-mix(in oklch, var(--gold) 16%, transparent), color-mix(in oklch, var(--royal) 40%, transparent)); border: 1px solid var(--gold); box-shadow: 0 0 40px -12px color-mix(in oklch, var(--gold) 55%, transparent); }
+.match-backdrop { position: absolute; inset: 0; z-index: -1; display: grid; grid-template-columns: 1fr 1fr; pointer-events: none; overflow: hidden; }
+.match-backdrop span { position: relative; opacity: .5; display: grid; place-items: center; }
+.match-backdrop span:last-child { background: none; }
+.match-backdrop span:first-child { background: none; }
+.match-backdrop span::before { content: ""; position: absolute; inset: 0; background: inherit; }
+.match-backdrop img { width: 150%; max-width: none; filter: blur(14px) saturate(1.4); opacity: .85; }
+.match-backdrop::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in oklch, var(--background) 30%, transparent), color-mix(in oklch, var(--background) 75%, transparent)); }
+.football-scene { height: 300px; }
+@media (min-width: 640px) { .football-scene { height: 360px; } }
