@@ -115,6 +115,13 @@ function LeagueBadge({ m }: { m: Match }) {
   </div>;
 }
 
+function ScoreMatrix({ lh, la, best, home, away }: { lh: number; la: number; best: [number, number]; home: string; away: string }) {
+  const f = (k: number, l: number) => { let x = Math.exp(-l); for (let i = 1; i <= k; i++) x *= l / i; return x; };
+  const cells = [0, 1, 2, 3, 4, 5].map(i => [0, 1, 2, 3, 4, 5].map(j => f(i, lh) * f(j, la)));
+  const max = Math.max(...cells.flat());
+  return <div><h3 className="font-display font-semibold text-gold">Matrice des scores</h3><p className="text-xs text-muted-foreground">{home} ↓ · {away} → · même calcul que le score estimé</p><div className="mt-2 grid grid-cols-[auto_repeat(6,minmax(0,1fr))] gap-1 text-center font-mono text-[10px]"><span />{[0,1,2,3,4,5].map(j => <span key={j} className="text-muted-foreground">{j}</span>)}{cells.map((row, i) => [<span key={`h${i}`} className="self-center text-muted-foreground">{i}</span>, ...row.map((p, j) => <span key={`${i}-${j}`} title={`${i}-${j}`} className={`rounded py-1.5 ${best[0] === i && best[1] === j ? "ring-2 ring-diamond" : ""}`} style={{ background: `color-mix(in oklab, var(--gold) ${Math.round((p / max) * 85)}%, transparent)` }}>{(p * 100).toFixed(1)}</span>)])}</div></div>;
+}
+
 function MatchCard({ m, rank }: { m: Match; rank: number }) {
   const p = m.prediction;
   const [open, setOpen] = useState(false);
@@ -156,6 +163,7 @@ function MatchCard({ m, rank }: { m: Match; rank: number }) {
             <div className="grid grid-cols-3 gap-2"><Stat k="Domicile · 1" v={pct(p.pHome)} /><Stat k="Match nul · X" v={pct(p.pDraw)} /><Stat k="Extérieur · 2" v={pct(p.pAway)} /></div>
             <h3 className="font-display font-semibold text-gold">Tous les paris retenus</h3><div className="divide-y divide-border">{p.picks.map(k => <div key={k.label} className="flex justify-between gap-3 py-2 text-sm"><span>{k.label}</span><b className="font-mono text-diamond">{pct(k.p)}</b></div>)}</div>
             <h3 className="font-display font-semibold text-gold">Autres scores possibles</h3><div className="grid grid-cols-3 gap-2">{p.cover.map(c => <Stat key={c.score.join()} k={`${c.score[0]} – ${c.score[1]}`} v={pct(c.p)} />)}</div>
+            <ScoreMatrix lh={p.lambdaHome} la={p.lambdaAway} best={p.exactScore} home={m.home.short || m.home.name} away={m.away.short || m.away.name} />
             <div className="grid grid-cols-2 gap-2"><Stat k="Buts attendus domicile" v={p.lambdaHome.toFixed(2)} /><Stat k="Buts attendus extérieur" v={p.lambdaAway.toFixed(2)} /><Stat k="Plus de 2,5 buts" v={pct(p.over25)} /><Stat k="Les deux marquent" v={pct(p.btts)} /></div>
             <div className="border-l-2 border-diamond pl-3 text-xs text-muted-foreground"><b className="text-foreground">Corners, cartons, fautes, touches et 6 mètres</b><p className="mt-1">Non affichés : la source gratuite ne fournit pas les tendances de ces statistiques pour les deux équipes. Aucun chiffre n’est inventé.</p></div>
             <p className="text-xs leading-relaxed text-muted-foreground">Modèle statistique de Poisson, alimenté par les cotes disponibles ou les bilans des équipes. Pronostic enregistré dans la base du site et figé au coup d’envoi pour tous les visiteurs. Pas de certitude, ni de simulation ou de vote d’IA indépendant exécuté. {m.state !== "pre" && !m.observedPre && "Ce match a été vu pour la première fois après le coup d’envoi : cette estimation n’est pas un pronostic d’avant-match archivé."}</p>
@@ -235,7 +243,12 @@ function Index() {
   const masterclass = useMemo(() => masterclassSelections(all), [all]);
   const coupons = useMemo(() => buildCoupons(upcoming), [upcoming]);
   const shown = filter === "history" ? history : filter === "exact" ? masterclass.map(s => s.match) : filter === "coupon" || filter === "radar" || filter === "guide" ? [] : matches.filter((m) => filter === "all" || (filter === "live" ? m.state === "in" : m.prediction.tier !== "standard"));
-  const ranked = useMemo(() => filter === "exact" ? shown : rankMatches(shown), [shown, filter]);
+  const [search, setSearch] = useState("");
+  const [league, setLeague] = useState("");
+  const leagues = useMemo(() => { const c = new Map<string, { n: number; logo: string | null | undefined }>(); for (const m of shown) c.set(m.league, { n: (c.get(m.league)?.n ?? 0) + 1, logo: m.leagueLogo }); return [...c.entries()].sort((a, b) => b[1].n - a[1].n); }, [shown]);
+  const needle = search.trim().toLowerCase();
+  const visible = shown.filter(m => (!league || m.league === league) && (!needle || `${m.home.name} ${m.away.name} ${m.league}`.toLowerCase().includes(needle)));
+  const ranked = useMemo(() => filter === "exact" ? visible : rankMatches(visible), [visible, filter]);
   const alerts = live.flatMap(m => { const signal = comebackWatch(m); return signal ? [{ m, signal }] : []; });
   const fresh = isFeedFresh(q.data?.updatedAt, now, online, q.isError || !!q.data?.error);
   const signals = useMemo(() => scanMatches(all, fresh, radarMode), [all, fresh, radarMode]);
@@ -323,6 +336,7 @@ function Index() {
         {q.data?.error && <p className="mt-10 text-center text-down">{q.data.error}</p>}
         {!q.isLoading && filter !== "coupon" && filter !== "guide" && filter !== "radar" && !shown.length && !q.data?.error && <p className="mt-10 text-center text-muted-foreground">Aucun match pour ce filtre.</p>}
 
+        {filter !== "guide" && filter !== "exact" && filter !== "coupon" && filter !== "radar" && <div className="mt-4 space-y-2"><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Équipe ou compétition…" aria-label="Rechercher une équipe ou une compétition" className="w-full rounded-md border border-gold/40 bg-card/60 px-3 py-2 text-sm outline-hidden focus:border-gold" /><div className="flex gap-2 overflow-x-auto pb-1"><button type="button" onClick={() => setLeague("")} className={`shrink-0 rounded-full border px-3 py-1 text-xs ${!league ? "btn-gold" : "border-gold/30 text-muted-foreground"}`}>Toutes · {shown.length}</button>{leagues.map(([name, v]) => <button type="button" key={name} onClick={() => setLeague(league === name ? "" : name)} className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${league === name ? "btn-gold" : "border-gold/30 text-muted-foreground"}`}>{v.logo && <img src={v.logo} alt="" className="size-4 object-contain" />}{name} · {v.n}</button>)}</div></div>}
         {filter !== "guide" && filter !== "exact" && <section className="mt-5 grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Matchs classés par probabilité">{ranked.map((m, i) => <MatchCard key={m.id} m={m} rank={i + 1} />)}</section>}
 
         <footer className="mt-16 border-t pt-6 text-center text-xs text-muted-foreground">
