@@ -92,7 +92,9 @@ export const getMatches = createServerFn({ method: "GET" })
       for (const e of r.value.events ?? []) {
         const m = mapEvent(e);
         if (!m || seen.has(m.id)) continue;
-        if (m.date.slice(0, 10) !== data.date) continue; // UTC day (Ouagadougou time)
+        const today = new Date().toISOString().slice(0, 10);
+        // Keep matches still in progress after midnight on today's view so they never vanish.
+        if (m.date.slice(0, 10) !== data.date && !(m.state === "in" && data.date === today)) continue;
         seen.add(m.id);
         matches.push(m);
       }
