@@ -330,3 +330,23 @@ body { background: var(--page-background); background-attachment: fixed; letter-
 .match-backdrop::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in oklch, var(--background) 30%, transparent), color-mix(in oklch, var(--background) 75%, transparent)); }
 .football-scene { height: 300px; }
 @media (min-width: 640px) { .football-scene { height: 360px; } }
+
+/* Or impérial dominant (remplace le bleu) */
+:root {
+  --background: oklch(0.16 0.025 75);
+  --foreground: oklch(0.97 0.02 90);
+  --card: oklch(0.21 0.035 78);
+  --muted: oklch(0.27 0.04 78);
+  --muted-foreground: oklch(0.84 0.05 85);
+  --border: oklch(0.82 0.12 85 / 30%);
+  --primary-foreground: oklch(0.18 0.03 75);
+  --gold: oklch(0.87 0.16 88);
+  --gold-deep: oklch(0.66 0.14 72);
+  --diamond: oklch(0.92 0.06 220);
+  --royal: oklch(0.55 0.15 65);
+  --royal-deep: oklch(0.32 0.08 65);
+  --sheet-background: linear-gradient(150deg, oklch(0.26 0.05 80 / 95%), oklch(0.17 0.03 75 / 97%));
+  --page-background: radial-gradient(ellipse 80% 50% at 50% -5%, oklch(0.6 0.14 85 / 45%), transparent 65%), radial-gradient(ellipse 40% 30% at 100% 40%, oklch(0.86 0.16 88 / 14%), transparent 70%), linear-gradient(180deg, oklch(0.22 0.04 78), oklch(0.15 0.025 75) 55%, oklch(0.11 0.02 70));
+  --font-display: "Cinzel", "Outfit", serif;
+  --font-sans: "Manrope", system-ui, sans-serif;
+}

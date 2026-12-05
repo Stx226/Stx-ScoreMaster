@@ -15,3 +15,4 @@
 - [x] Stocker les pronostics figés et l’historique dans la base du site.
 - [ ] Corners, cartons, fautes, touches, 6 mètres : bloqués faute de source gratuite de statistiques par équipe ; ne rien inventer.
 - [ ] Simulations 100 millions et consensus de neuf IA : bloqués par l’absence d’exécution persistante configurée, de sources indépendantes et d’un budget d’appels approuvé ; ne pas afficher de résultats fictifs.- Matchs en cours après minuit gardés sur la vue du jour; tableau des marchés sur les cartes
+- Centre de commandement, simulation 100 000 scénarios, thème or impérial + Cinzel

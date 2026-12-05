@@ -10,6 +10,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ArrowUpRight, BellRing, BookOpen, ShieldCheck, Trophy, Diamond, Crown, LockKeyhole, Radar, RefreshCw, WifiOff } from "lucide-react";
 import { rankMatches, comebackWatch, masterclassSelections } from "@/lib/match-insights";
 import { isFeedFresh, pollingDelay, scanMatches } from "@/lib/match-monitor";
+import { simulate } from "@/lib/simulate";
 import { useMatchMonitor } from "@/hooks/use-match-monitor";
 const FootballScene = lazy(() => import("@/components/FootballScene"));
 
@@ -161,6 +162,7 @@ function MatchCard({ m, rank }: { m: Match; rank: number }) {
         <Tabs defaultValue={live ? "live" : "prediction"}>
           <TabsList className="grid w-full grid-cols-3"><TabsTrigger value="prediction">Pronostics</TabsTrigger><TabsTrigger value="market">Cotes</TabsTrigger><TabsTrigger value="live" disabled={!live}>Direct</TabsTrigger></TabsList>
           <TabsContent value="prediction" className="space-y-4 pt-3">
+            {open && <SimulationBlock p={p} />}
             <div className="flex items-center justify-between border-b border-gold/30 pb-4"><div><div className="text-xs text-muted-foreground">{lockedLabel}</div><b className="font-display text-5xl text-gold">{p.exactScore[0]} – {p.exactScore[1]}</b></div><div className="text-right"><Diamond className="ml-auto size-7 text-diamond" /><b className="font-mono text-gold">{pct(p.exactScoreProb)}</b><p className="text-xs text-muted-foreground">Probabilité du score</p></div></div>
             <div className="grid grid-cols-3 gap-2"><Stat k="Domicile · 1" v={pct(p.pHome)} /><Stat k="Match nul · X" v={pct(p.pDraw)} /><Stat k="Extérieur · 2" v={pct(p.pAway)} /></div>
             <h3 className="font-display font-semibold text-gold">Tous les paris retenus</h3><div className="divide-y divide-border">{p.picks.map(k => <div key={k.label} className="flex justify-between gap-3 py-2 text-sm"><span>{k.label}</span><b className="font-mono text-diamond">{pct(k.p)}</b></div>)}</div>
@@ -217,7 +219,7 @@ function Stat({ k, v }: { k: string; v: string }) {
 function Index() {
   const [today, setToday] = useState(todayUTC);
   const [date, setDate] = useState(today);
-  const [filter, setFilter] = useState<"all" | "live" | "vip" | "exact" | "coupon" | "history" | "guide" | "radar">("all");
+  const [filter, setFilter] = useState<"all" | "live" | "vip" | "exact" | "coupon" | "history" | "guide" | "radar" | "centre">("all");
   const [radarMode, setRadarMode] = useState<"all" | "pre" | "in">("all");
   const { now, online } = useMatchMonitor();
   useEffect(() => { const t = setInterval(() => { const next = todayUTC(); setToday(previous => { if (previous !== next) setDate(selected => selected === previous ? next : selected); return next; }); }, 60000); return () => clearInterval(t); }, []);
@@ -244,7 +246,7 @@ function Index() {
   const upcoming = matches.filter((m) => m.state === "pre");
   const masterclass = useMemo(() => masterclassSelections(all), [all]);
   const coupons = useMemo(() => buildCoupons(upcoming), [upcoming]);
-  const shown = filter === "history" ? history : filter === "exact" ? masterclass.map(s => s.match) : filter === "coupon" || filter === "radar" || filter === "guide" ? [] : matches.filter((m) => filter === "all" || (filter === "live" ? m.state === "in" : m.prediction.tier !== "standard"));
+  const shown = filter === "history" ? history : filter === "exact" ? masterclass.map(s => s.match) : filter === "coupon" || filter === "radar" || filter === "guide" || filter === "centre" ? [] : matches.filter((m) => filter === "all" || (filter === "live" ? m.state === "in" : m.prediction.tier !== "standard"));
   const [search, setSearch] = useState("");
   const [league, setLeague] = useState("");
   const leagues = useMemo(() => { const c = new Map<string, { n: number; logo: string | null | undefined }>(); for (const m of shown) c.set(m.league, { n: (c.get(m.league)?.n ?? 0) + 1, logo: m.leagueLogo }); return [...c.entries()].sort((a, b) => b[1].n - a[1].n); }, [shown]);
@@ -272,7 +274,7 @@ function Index() {
             ))}
           </div>
           <div className="mt-2 flex gap-2 overflow-x-auto whitespace-nowrap text-xs">
-            {([["all", `À venir & direct (${matches.length})`], ["vip", "👑 VIP & 💎"], ["exact", "💎 Masterclass"], ["live", `🔴 En direct (${live.length})`], ["radar", "◎ Radar"], ["coupon", "🎟 Coupon"], ["history", `📜 Historique (${history.length})`], ["guide", "Consignes"]] as const).map(([k, l]) => (
+            {([["centre", "◆ Centre"], ["all", `À venir & direct (${matches.length})`], ["vip", "👑 VIP & 💎"], ["exact", "💎 Masterclass"], ["live", `🔴 En direct (${live.length})`], ["radar", "◎ Radar"], ["coupon", "🎟 Coupon"], ["history", `📜 Historique (${history.length})`], ["guide", "Consignes"]] as const).map(([k, l]) => (
               <Button variant="ghost" size="sm" key={k} aria-pressed={filter === k} onClick={() => setFilter(k)} className={`rounded-full px-3 py-1.5 ${filter === k ? "btn-gold" : "bg-muted text-muted-foreground"}`}>{l}</Button>
             ))}
             {q.isFetching && <span className="ml-auto self-center text-muted-foreground">Sync…</span>}
@@ -311,6 +313,7 @@ function Index() {
           {!fresh ? <div className="flex items-center gap-3 border-y border-border py-8 text-sm text-gold"><WifiOff className="size-5 shrink-0" />Sélections suspendues : données absentes, anciennes, partielles ou connexion interrompue.</div> : signals.length ? <div className="mt-5 grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">{signals.slice(0, 18).map((signal, i) => <div key={signal.match.id} className="min-w-0"><div className="mb-2 flex items-start justify-between gap-2 border-l-2 border-gold pl-3 text-sm"><div className="min-w-0"><span className="text-[10px] uppercase text-muted-foreground">{signal.mode === "in" ? "Projection en direct" : "Avant-match"}</span><p className="font-semibold text-diamond">{signal.label}</p></div><b className="shrink-0 font-mono text-lg text-gold">{pct(signal.probability)}</b></div><MatchCard m={signal.match} rank={i + 1} /></div>)}</div> : <p className="py-10 text-center text-sm text-muted-foreground">Aucune sélection admissible pour cette période. Aucune mise n’est nécessaire.</p>}
           <p className="mt-5 text-xs leading-5 text-muted-foreground">Suivi actif lorsque cette page est ouverte : lecture toutes les 10 secondes en présence de matchs en direct, sinon 30 secondes. Reprise au retour sur la page ou après reconnexion. La source peut être retardée ; ce radar mesure des probabilités, pas une rentabilité vérifiée.</p>
         </section>}
+        {filter === "centre" && <CommandCenter all={all} />}
         {filter === "guide" && <section className="mx-auto mt-6 max-w-3xl space-y-6">
           <h2 className="flex items-center gap-2 font-display text-2xl text-gold"><BookOpen />Consignes & maîtrise du risque</h2>
           {[ ["01 · Lire les probabilités", "Le pourcentage 1X2 concerne la victoire ou le nul, pas le score exact. Un score à 15 % peut ne pas se produire dans environ 85 % des cas selon le modèle. Les catégories VIP et diamant ne sont pas des garanties."], ["02 · Comparer les cotes", "La fiche du match distingue l’ouverture et la dernière cote reçue. Une cote juste calculée n’est pas une cote proposée par un bookmaker. Vérifiez toujours les prix et le match sur 1xbet ; sa disponibilité n’est pas vérifiée ici."], ["03 · Distinguer avant-match et direct", "L’estimation figée reste séparée des projections en direct. Le pronostic est enregistré dans la base du site et figé au coup d’envoi, identique pour tous les visiteurs ; un match découvert après le coup d’envoi n’a pas de version avant-match archivée. Les alertes sont probabilistes, sans garantie de retour au score."], ["04 · Protéger votre argent", "Vous pouvez toujours ne pas parier. Fixez un budget que vous acceptez de perdre, n’empruntez jamais pour miser et ne tentez pas de récupérer une perte en augmentant vos mises. Les combinés cumulent le risque : une seule sélection perdante fait perdre le coupon."], ["05 · Connaître les limites", "Les données peuvent être retardées ou incomplètes. Les volumes d’argent, le catalogue 1xbet, les 100 millions de simulations et le consensus de neuf IA ne sont pas connectés. Les projections ne tiennent pas compte des cartons, des tirs ou des changements tactiques." ] ].map(([title, text]) => <div key={title} className="border-b border-border pb-5"><h3 className="font-display text-lg font-semibold">{title}</h3><p className="mt-2 text-sm leading-7 text-muted-foreground">{text}</p></div>)}
@@ -348,4 +351,32 @@ function Index() {
       </div>
     </div>
   );
+}
+
+function SimulationBlock({ p }: { p: Prediction }) {
+  const sim = useMemo(() => simulate(p.lambdaHome, p.lambdaAway, p.exactScore), [p]);
+  return <div className="score-jewel"><div className="flex items-center justify-between text-xs"><b className="text-gold">Simulation exécutée</b><span className="font-mono text-muted-foreground">{sim.runs.toLocaleString("fr-FR")} scénarios</span></div>
+    <div className="mt-2 grid grid-cols-5 gap-1 text-center font-mono text-xs">{sim.top.map(t => <div key={t.score.join("-")} className="rounded bg-muted/50 py-1"><b className="text-gold">{t.score.join("-")}</b><div className="text-muted-foreground">{pct(t.p)}</div></div>)}</div>
+    <p className="mt-2 text-[11px] text-muted-foreground">1 {pct(sim.pHome)} · N {pct(sim.pDraw)} · 2 {pct(sim.pAway)} · {sim.modalAgrees ? "✔ confirme le score estimé" : "⚠ diverge du score estimé : prudence"}. Calcul réel dans ton navigateur, reproductible, sans garantie.</p></div>;
+}
+
+function CommandCenter({ all }: { all: Match[] }) {
+  const done = all.filter(m => m.state === "post" && m.observedPre && m.home.score !== null && m.away.score !== null);
+  const res = (m: Match) => { const h = Number(m.home.score), a = Number(m.away.score); return h > a ? "1" : h === a ? "X" : "2"; };
+  const exact = done.filter(m => Number(m.home.score) === m.prediction.exactScore[0] && Number(m.away.score) === m.prediction.exactScore[1]).length;
+  const oneX2 = done.filter(m => res(m) === m.prediction.pick).length;
+  const byLeague = [...done.reduce((acc, m) => { const v = acc.get(m.league) ?? { n: 0, ok: 0 }; v.n++; if (res(m) === m.prediction.pick) v.ok++; return acc.set(m.league, v); }, new Map<string, { n: number; ok: number }>())].sort((a, b) => b[1].n - a[1].n).slice(0, 8);
+  const noOdds = all.filter(m => m.state !== "post" && !m.hasOdds).length;
+  const uncertain = all.filter(m => m.state === "pre" && m.hasOdds && m.prediction.confidence < 0.42).slice(0, 6);
+  const moves = all.filter(m => m.state === "pre" && m.movement && Math.max(Math.abs(m.movement.home), Math.abs(m.movement.away)) >= 0.05).slice(0, 6);
+  const stat = (l: string, v: string | number) => <div className="card-lux rounded-lg p-3 text-center"><div className="font-display text-2xl font-bold text-gold">{v}</div><div className="text-[11px] text-muted-foreground">{l}</div></div>;
+  return <section className="mt-5 space-y-5" aria-label="Centre de commandement">
+    <h2 className="font-display text-2xl font-bold text-gold">Centre de commandement</h2>
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{stat("À venir", all.filter(m => m.state === "pre").length)}{stat("En direct", all.filter(m => m.state === "in").length)}{stat("Terminés", all.filter(m => m.state === "post").length)}{stat("Sans cotes (données faibles)", noOdds)}</div>
+    <div className="grid grid-cols-2 gap-2">{stat("Bonne issue 1X2 (archivés)", done.length ? `${oneX2}/${done.length}` : "–")}{stat("Scores exacts trouvés", done.length ? `${exact}/${done.length}` : "–")}</div>
+    {byLeague.length > 0 && <div className="card-lux rounded-lg p-3"><h3 className="mb-2 text-sm font-bold text-gold">Performance par compétition (ce jour)</h3>{byLeague.map(([l, v]) => <div key={l} className="flex justify-between py-1 text-xs"><span className="min-w-0 truncate">{l}</span><b className="font-mono">{v.ok}/{v.n}</b></div>)}</div>}
+    <div className="card-lux rounded-lg p-3"><h3 className="mb-2 text-sm font-bold text-gold">Mouvements de cotes importants (≥ 5 points)</h3>{moves.length ? moves.map(m => <div key={m.id} className="flex justify-between py-1 text-xs"><span className="min-w-0 truncate">{m.home.name} – {m.away.name}</span><b className="font-mono">{m.movement && (Math.abs(m.movement.home) >= Math.abs(m.movement.away) ? `${m.home.short} ${m.movement.home > 0 ? "+" : ""}${(m.movement.home * 100).toFixed(1)}` : `${m.away.short} ${m.movement.away > 0 ? "+" : ""}${(m.movement.away * 100).toFixed(1)}`)}</b></div>) : <p className="text-xs text-muted-foreground">Aucun mouvement marqué pour l’instant.</p>}</div>
+    <div className="card-lux rounded-lg p-3"><h3 className="mb-2 text-sm font-bold text-gold">Matchs à éviter (forte incertitude)</h3>{uncertain.length ? uncertain.map(m => <div key={m.id} className="flex justify-between py-1 text-xs"><span className="min-w-0 truncate">{m.home.name} – {m.away.name}</span><b className="font-mono">{pct(m.prediction.confidence)}</b></div>) : <p className="text-xs text-muted-foreground">Aucun.</p>}</div>
+    <p className="text-[11px] text-muted-foreground">Chiffres calculés à partir des pronostics archivés avant le coup d’envoi et des données ESPN du jour choisi.</p>
+  </section>;
 }
